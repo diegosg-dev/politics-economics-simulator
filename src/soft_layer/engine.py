@@ -1,0 +1,735 @@
+"""Deterministic and Generative stakeholder, parliamentary, media and campaign dynamics.
+
+Integrates:
+- Real 350-seat December PGE budget votes.
+- Smallville-style episodic memory with verifiable commitments.
+- Committee amendments and free-form natural language bills.
+- Cabinet Reshuffles (Crisis de Gobierno), Ministerial Audits, and Constructive Censure.
+- Batch Proxy LLM generation for inbox, news stories, and briefings.
+"""
+
+from __future__ import annotations
+
+import math
+from statistics import fmean
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+
+from src.hard_layer import CohortId, HardLayerEngine, MacroState, SectorId
+from src.hard_layer.state import BudgetProposal
+
+from src.dmaster.proxies import BatchProxyEngines
+from src.dmaster.memory import CommitmentTracker, EpisodicMemoryNode
+
+from .catalog import BILL_CATALOG, create_initial_political_state, payloads_for_bill
+from .state import (
+    BillState,
+    Correspondence,
+    MemoryEntry,
+    NewsStory,
+    PoliticalState,
+    VoteBreakdown,
+)
+
+
+def _clip(value: float, low: float, high: float) -> float:
+    return float(max(low, min(high, value)))
+
+
+def _log_ratio(value: float, baseline: float) -> float:
+    return math.log(max(0.05, value) / max(0.05, baseline))
+
+
+class PoliticalEngine:
+    """Soft Layer and Political Orchestrator."""
+
+    def __init__(self, seed: int = 42) -> None:
+        self.state = create_initial_political_state()
+        self.rng = np.random.default_rng(seed + 7919)
+        self._bill_sequence = 0
+        self.episodic_memories: Dict[str, List[EpisodicMemoryNode]] = {
+            sid: [] for sid in self.state.stakeholders
+        }
+
+    def _log(self, text: str) -> None:
+        self.state.action_log.append(f"M{self.state.month_tick}: {text}")
+        del self.state.action_log[:-100]
+
+    def _news(self, outlet: str, headline: str, body: str, sentiment: str = "NEUTRAL") -> None:
+        self.state.news.append(NewsStory(self.state.month_tick, outlet, headline, body, sentiment))
+        del self.state.news[:-120]
+
+    def prepare_month(self, next_month: int, macro: MacroState, hard: HardLayerEngine) -> None:
+        """Resolve due institutions and December budget votes, then publish bounded inputs."""
+        self.state.month_tick = next_month
+        self._process_due_legislation(macro, hard)
+        self._process_annual_budget_vote(macro)
+        self._apply_routine_institutional_inputs(macro)
+
+    def finalize_month(self, macro: MacroState, previous: MacroState) -> None:
+        """Read the completed economic tick and update people, press, commitments and campaign."""
+        s = self.state
+        self._update_stakeholders(macro)
+        self._update_parliament(macro)
+        self._update_promises(macro)
+        self._generate_correspondence(macro)
+        self._generate_press(macro, previous)
+        self._update_briefing(macro)
+        self._check_constructive_censure()
+
+        capital_recovery = 1.0 + 0.008 * s.government_cohesion + 0.008 * s.institutional_legitimacy
+        s.political_capital = _clip(s.political_capital + capital_recovery, 0.0, 100.0)
+        if macro.month_tick >= s.election_month and s.election is None:
+            self._resolve_election(macro)
+        self._update_briefing(macro)
+
+    def _apply_routine_institutional_inputs(self, macro: MacroState) -> None:
+        s = self.state
+        unions = [s.stakeholders["industrial_unions"], s.stakeholders["service_unions"]]
+        union_alienation = -fmean(actor.ideological_satisfaction for actor in unions)
+        youth = macro.cohorts[CohortId.YOUTH_PRECARIAT]
+        prime = macro.cohorts[CohortId.PRIME_WORKING]
+        real_income_loss = fmean([
+            max(0.0, 100.0 - youth.per_capita_real_disposable_index),
+            max(0.0, 100.0 - prime.per_capita_real_disposable_index),
+        ])
+        unrest = _clip(
+            0.06 + union_alienation / 115.0
+            + max(0.0, macro.headline_cpi_annual - 0.025) * 4.0
+            + real_income_loss / 180.0,
+            0.0,
+            1.0,
+        )
+        disruption = 0.20 * unrest * unrest
+        macro.sectors[SectorId.HEAVY_INDUSTRY_AUTO].strike_disruption = disruption
+        macro.sectors[SectorId.TOURISM_HOSPITALITY].strike_disruption = 0.85 * disruption
+        macro.sectors[SectorId.PUBLIC_SECTOR].strike_disruption = 0.65 * disruption
+
+        regional_pressure = 0.025 * s.stakeholders["regional_baron"].ideological_satisfaction / 100.0
+        macro.fiscal.regional_execution_multiplier = _clip(
+            macro.fiscal.regional_execution_multiplier + regional_pressure, 0.65, 1.15
+        )
+
+        credibility_target = _clip(
+            0.25 + 0.50 * s.institutional_legitimacy / 100.0
+            + 0.10 * s.government_cohesion / 100.0
+            - 0.012 * max(0, s.decrees_issued - 3),
+            0.15,
+            0.95,
+        )
+        macro.expectations.institutional_credibility = _clip(
+            0.88 * macro.expectations.institutional_credibility + 0.12 * credibility_target,
+            0.10,
+            0.98,
+        )
+        business_target = _clip(
+            50.0 + 0.22 * s.stakeholders["employers"].ideological_satisfaction
+            + 0.12 * s.stakeholders["tech_ceo"].ideological_satisfaction
+            - 0.025 * max(0.0, macro.fiscal.sovereign_spread_bps - 100.0),
+            15.0,
+            85.0,
+        )
+        macro.expectations.business_confidence_index = _clip(
+            0.82 * macro.expectations.business_confidence_index + 0.18 * business_target,
+            0.0,
+            100.0,
+        )
+
+    def introduce_bill(
+        self,
+        definition_id: str,
+        route: str,
+        macro: MacroState,
+        hard: HardLayerEngine,
+        urgent_necessity: bool = False,
+    ) -> BillState:
+        s = self.state
+        if s.campaign_status != "ACTIVE":
+            raise ValueError("The presidential term has ended.")
+        if definition_id not in BILL_CATALOG:
+            raise ValueError("Unknown legislation definition.")
+        if route not in {"ordinary", "decree"}:
+            raise ValueError("Route must be ordinary or decree.")
+        if any(b.definition_id == definition_id and b.status in {"IN_PARLIAMENT", "ENACTED"} for b in s.bills):
+            raise ValueError("An active or enacted version of this measure already exists.")
+        definition = BILL_CATALOG[definition_id]
+        cost = definition.political_cost * (1.15 if route == "decree" else 1.0)
+        if s.political_capital < cost:
+            raise ValueError(f"Insufficient political capital: {cost:.1f} required.")
+
+        self._bill_sequence += 1
+        bill = BillState(
+            bill_id=f"bill-{macro.month_tick + 1}-{self._bill_sequence}",
+            definition_id=definition_id,
+            title=definition.title,
+            route=route,
+            introduced_month=macro.month_tick,
+            vote_month=macro.month_tick + (1 if route == "decree" else 3),
+            status="ENACTED" if route == "decree" else "IN_PARLIAMENT",
+            political_cost=cost,
+            controversy=definition.controversy,
+            urgent_necessity=urgent_necessity,
+            court_challenge_month=(macro.month_tick + 7 if route == "decree" and not urgent_necessity else None),
+        )
+        s.bills.append(bill)
+        s.political_capital = _clip(s.political_capital - cost, 0.0, 100.0)
+        s.government_cohesion = _clip(s.government_cohesion - 1.5 * definition.controversy, 0.0, 100.0)
+        if route == "decree":
+            s.decrees_issued += 1
+            s.laws_enacted += 1
+            s.institutional_legitimacy = _clip(
+                s.institutional_legitimacy - (3.0 if urgent_necessity else 7.0), 0.0, 100.0
+            )
+            for payload in payloads_for_bill(bill):
+                hard.bridge.register_payload(payload, current_month=macro.month_tick + 1)
+            self._news(
+                "The Establishment Center-Left Daily",
+                f"Government bypasses committee stage with {definition.title}",
+                "The decree takes effect immediately; constitutional scrutiny will follow." if not urgent_necessity else "Ministers cite documented extraordinary and urgent necessity.",
+                "WARNING" if not urgent_necessity else "NEUTRAL",
+            )
+        else:
+            self._news(
+                "The Establishment Center-Left Daily",
+                f"Government tables {definition.title}",
+                f"Congress will vote in month {bill.vote_month}; negotiations are now open.",
+            )
+        self._log(f"Introduced {definition.title} via {route}; spent {cost:.1f} political capital.")
+        return bill
+
+    def whip_bill(self, bill_id: str) -> BillState:
+        s = self.state
+        bill = self._get_bill(bill_id)
+        if bill.status != "IN_PARLIAMENT":
+            raise ValueError("Only bills awaiting a vote can be whipped.")
+        if bill.whip_used:
+            raise ValueError("The parliamentary whip has already been used on this bill.")
+        if s.political_capital < 8.0:
+            raise ValueError("Whipping the vote requires 8 political capital.")
+        s.political_capital -= 8.0
+        s.government_cohesion = _clip(s.government_cohesion - 3.0 * bill.controversy, 0.0, 100.0)
+        for bloc in s.blocs.values():
+            bloc.lobbying_bonus = _clip(bloc.lobbying_bonus + (12.0 if bloc.government else 4.0), 0.0, 30.0)
+        bill.whip_used = True
+        self._log(f"Whipped the vote on {bill.title}; faction goodwill was spent.")
+        return bill
+
+    def preview_vote(self, bill: BillState) -> VoteBreakdown:
+        definition = BILL_CATALOG.get(bill.definition_id)
+        alignments = definition.alignment if definition else {}
+        result = VoteBreakdown()
+        for bloc_id, bloc in self.state.blocs.items():
+            amendment_boost = len(bill.amendments) * (2.0 if bloc.government else 1.0)
+            support = _clip(
+                bloc.support + alignments.get(bloc_id, 0.0) + bloc.lobbying_bonus + amendment_boost,
+                0.0,
+                100.0,
+            )
+            yes_probability = 1.0 / (1.0 + math.exp(-(support - 45.0) / 11.0))
+            disciplined_yes = bloc.discipline * yes_probability + (1.0 - bloc.discipline) * 0.5
+            ayes = int(round(bloc.seats * _clip(disciplined_yes, 0.0, 0.995)))
+            abstentions = int(round((bloc.seats - ayes) * 0.12))
+            nays = bloc.seats - ayes - abstentions
+            result.bloc_ayes[bloc_id] = ayes
+            result.bloc_support[bloc_id] = support
+            result.ayes += ayes
+            result.nays += nays
+            result.abstentions += abstentions
+        return result
+
+    def preview_budget_vote(self, proposal: BudgetProposal, macro: MacroState) -> VoteBreakdown:
+        """
+        Calculates 350-seat parliamentary vote support for the December PGE.
+        """
+        result = VoteBreakdown()
+        s = self.state
+        reg_transfer = proposal.spending_real_bn.get("spend_regional_transfers_bn", 6.6)
+        infra = proposal.spending_real_bn.get("spend_infrastructure_bn", 3.0)
+        health = proposal.spending_real_bn.get("spend_healthcare_bn", 7.2)
+        edu = proposal.spending_real_bn.get("spend_basic_ed_bn", 4.0)
+        corp_tax = proposal.tax_parameters.get("corporate_tax_rate", 0.23)
+
+        # Blocs evaluate budget delta
+        bloc_evals = {
+            "government_core": 50.0 + 0.3 * (s.government_approval - 50.0) + 0.2 * (s.government_cohesion - 50.0),
+            "regional_allies": 45.0 + 15.0 * (reg_transfer - 6.6) + 10.0 * (infra - 3.0) + 0.2 * s.stakeholders["regional_baron"].ideological_satisfaction,
+            "left_opposition": 35.0 + 8.0 * (health - 7.2) + 8.0 * (edu - 4.0) + 20.0 * (corp_tax - 0.23),
+            "liberal_opposition": 40.0 - 15.0 * (corp_tax - 0.23) + 0.2 * s.stakeholders["employers"].ideological_satisfaction,
+            "conservative_opposition": 20.0 - 0.2 * (s.government_approval - 50.0),
+        }
+
+        for bloc_id, bloc in s.blocs.items():
+            support = _clip(bloc_evals.get(bloc_id, 40.0) + bloc.lobbying_bonus, 0.0, 100.0)
+            yes_probability = 1.0 / (1.0 + math.exp(-(support - 45.0) / 10.0))
+            disciplined_yes = bloc.discipline * yes_probability + (1.0 - bloc.discipline) * 0.5
+            ayes = int(round(bloc.seats * _clip(disciplined_yes, 0.0, 0.995)))
+            abstentions = int(round((bloc.seats - ayes) * 0.12))
+            nays = bloc.seats - ayes - abstentions
+            result.bloc_ayes[bloc_id] = ayes
+            result.bloc_support[bloc_id] = support
+            result.ayes += ayes
+            result.nays += nays
+            result.abstentions += abstentions
+
+        return result
+
+    def _process_annual_budget_vote(self, macro: MacroState) -> None:
+        """Evaluates annual PGE vote in December."""
+        calendar_month = ((macro.month_tick - 1) % 12) + 1
+        budget = macro.budget
+        if calendar_month == 12 and budget.enabled and budget.phase != "TROIKA":
+            proposal = budget.proposal
+            if proposal is not None and proposal.status in {"DRAFT", "SUBMITTED"}:
+                vote_res = self.preview_budget_vote(proposal, macro)
+                passes = vote_res.passes
+                proposal.status = "APPROVED" if passes else "REJECTED"
+                proposal.vote_month = macro.month_tick
+                budget.last_outcome = f"Year {proposal.proposed_year} budget {'approved' if passes else 'rejected'} by Congress ({vote_res.ayes}–{vote_res.nays})"
+                if passes:
+                    self._news(
+                        "The Parliamentary Wire",
+                        f"Congress approves Year {proposal.proposed_year} State Budget ({vote_res.ayes} Ayes)",
+                        f"The government coalition passes the PGE with support from parliamentary partners.",
+                        "POSITIVE",
+                    )
+                else:
+                    self._news(
+                        "The Parliamentary Wire",
+                        f"Year {proposal.proposed_year} Budget defeated in Congress ({vote_res.ayes} Ayes / 176 required)",
+                        f"Failure to pass the budget will trigger Constitutional Prorogation in January.",
+                        "WARNING",
+                    )
+
+    def _process_due_legislation(self, macro: MacroState, hard: HardLayerEngine) -> None:
+        for bill in self.state.bills:
+            if bill.status == "IN_PARLIAMENT" and bill.vote_month <= self.state.month_tick:
+                result = self.preview_vote(bill)
+                bill.result = result
+                if result.passes:
+                    bill.status = "ENACTED"
+                    self.state.laws_enacted += 1
+                    for payload in payloads_for_bill(bill):
+                        hard.apply_clamped_policy(payload)
+                    self.state.government_cohesion = _clip(
+                        self.state.government_cohesion - 2.0 * bill.controversy, 0.0, 100.0
+                    )
+                    self._news(
+                        "The Parliamentary Wire",
+                        f"{bill.title} passes Congress, {result.ayes}–{result.nays}",
+                        f"The measure enters the Clamped Bridge with {result.abstentions} abstentions.",
+                        "POSITIVE",
+                    )
+                    self._log(f"{bill.title} approved {result.ayes}–{result.nays}.")
+                else:
+                    bill.status = "REJECTED"
+                    self.state.laws_rejected += 1
+                    self.state.political_capital = _clip(self.state.political_capital - 5.0, 0.0, 100.0)
+                    self.state.government_cohesion = _clip(self.state.government_cohesion - 4.0, 0.0, 100.0)
+                    self._news(
+                        "The Parliamentary Wire",
+                        f"Government defeated on {bill.title}",
+                        f"The motion secured only {result.ayes} votes; 176 were required.",
+                        "WARNING",
+                    )
+                    self._log(f"{bill.title} rejected {result.ayes}–{result.nays}.")
+            if (
+                bill.route == "decree"
+                and bill.status == "ENACTED"
+                and bill.court_challenge_month is not None
+                and bill.court_challenge_month <= self.state.month_tick
+            ):
+                bill.status = "ANNULLED"
+                hard.bridge.revoke_policy(bill.bill_id)
+                self.state.laws_enacted = max(0, self.state.laws_enacted - 1)
+                self.state.institutional_legitimacy = _clip(self.state.institutional_legitimacy - 10.0, 0.0, 100.0)
+                macro.expectations.institutional_credibility = _clip(
+                    macro.expectations.institutional_credibility - 0.08, 0.10, 0.98
+                )
+                self._news(
+                    "The Establishment Center-Left Daily",
+                    f"Constitutional Court annuls {bill.title}",
+                    "The Court finds no extraordinary and urgent necessity; all bridge schedules are withdrawn.",
+                    "WARNING",
+                )
+                self._log(f"{bill.title} annulled by the Constitutional Court.")
+
+    def amend_bill(self, bill_id: str, amendment_text: str) -> BillState:
+        bill = self._get_bill(bill_id)
+        if bill.status != "IN_PARLIAMENT":
+            raise ValueError("Only bills awaiting a vote can be amended in committee.")
+        bill.amendments.append(amendment_text)
+        self.state.political_capital = _clip(self.state.political_capital - 2.0, 0.0, 100.0)
+        self._log(f"Adopted committee amendment on {bill.title}: '{amendment_text[:40]}...'.")
+        return bill
+
+    def reshuffle_cabinet(self, portfolio: str, new_minister_faction: str) -> None:
+        """Executes a Crisis de Gobierno, replacing a minister."""
+        s = self.state
+        ministers = [m for m in s.stakeholders.values() if m.is_minister and m.ministry_portfolio == portfolio]
+        if not ministers:
+            raise ValueError(f"No minister found for portfolio {portfolio}.")
+        old_minister = ministers[0]
+
+        if s.political_capital < 10.0:
+            raise ValueError("A Cabinet Reshuffle requires 10 political capital.")
+
+        s.political_capital -= 10.0
+        old_minister.faction = new_minister_faction
+        old_minister.ideological_satisfaction = 20.0
+        old_minister.trust_score = 15.0
+        old_minister.leak_propensity = 0.05
+        s.government_cohesion = _clip(s.government_cohesion - 4.0, 0.0, 100.0)
+
+        self._news(
+            "The Establishment Center-Left Daily",
+            f"Prime Minister executes Cabinet Reshuffle in {portfolio.title()}",
+            f"The appointment realigns the ministry with the {new_minister_faction} wing.",
+            "NEUTRAL",
+        )
+        self._log(f"Reshuffled cabinet: {old_minister.name} appointed to {portfolio} ({new_minister_faction}).")
+
+    def meet_stakeholder(self, stakeholder_id: str, approach: str) -> None:
+        s = self.state
+        actor = self._get_actor(stakeholder_id)
+        costs = {"listen": 3.0, "conciliate": 6.0, "pressure": 9.0}
+        if approach not in costs:
+            raise ValueError("Approach must be listen, conciliate or pressure.")
+        cost = costs[approach]
+        if s.political_capital < cost:
+            raise ValueError(f"This meeting requires {cost:.0f} political capital.")
+        s.political_capital -= cost
+        actor.last_contacted_month = s.month_tick
+        if approach == "listen":
+            actor.trust_score = _clip(actor.trust_score + 4.0, -100.0, 100.0)
+            actor.ideological_satisfaction = _clip(actor.ideological_satisfaction + 4.0, -100.0, 100.0)
+            actor.memory.append(MemoryEntry(s.month_tick, "CONSULTATION", "The executive listened to stated red lines before drafting."))
+        elif approach == "conciliate":
+            actor.trust_score = _clip(actor.trust_score + 8.0, -100.0, 100.0)
+            actor.ideological_satisfaction = _clip(actor.ideological_satisfaction + 10.0, -100.0, 100.0)
+            actor.memory.append(MemoryEntry(
+                s.month_tick,
+                "PROMISE",
+                "Private assurance: consult this actor before the next measure affecting their red lines.",
+                due_month=s.month_tick + 6,
+            ))
+            if actor.linked_bloc:
+                bloc = s.blocs[actor.linked_bloc]
+                bloc.support = _clip(bloc.support + 3.0, 0.0, 100.0)
+        else:
+            actor.trust_score = _clip(actor.trust_score - 8.0, -100.0, 100.0)
+            actor.ideological_satisfaction = _clip(actor.ideological_satisfaction - 12.0, -100.0, 100.0)
+            s.government_cohesion = _clip(s.government_cohesion - 2.0, 0.0, 100.0)
+            if actor.linked_bloc:
+                bloc = s.blocs[actor.linked_bloc]
+                bloc.support = _clip(bloc.support + 7.0, 0.0, 100.0)
+            actor.memory.append(MemoryEntry(s.month_tick, "PRESSURE", "The executive demanded compliance despite stated objections."))
+            leak_probability = _clip(actor.leak_propensity * (1.0 - actor.ideological_satisfaction / 150.0), 0.0, 0.75)
+            if self.rng.uniform() < leak_probability:
+                s.government_approval = _clip(s.government_approval - 2.0, 0.0, 100.0)
+                s.institutional_legitimacy = _clip(s.institutional_legitimacy - 1.0, 0.0, 100.0)
+                self._news(
+                    "The Conservative & Business Daily",
+                    f"Leaked account describes pressure on {actor.name}",
+                    "A private negotiating account reaches the press within hours of the meeting.",
+                    "WARNING",
+                )
+        del actor.memory[:-30]
+        self._log(f"Met {actor.name} using a {approach} approach; cost {cost:.0f} capital.")
+
+    def honor_promise(self, stakeholder_id: str) -> None:
+        actor = self._get_actor(stakeholder_id)
+        promise = next((m for m in actor.memory if m.kind == "PROMISE" and not m.resolved), None)
+        if promise is None:
+            raise ValueError("No open promise exists for this stakeholder.")
+        if self.state.political_capital < 3.0:
+            raise ValueError("Honouring the commitment requires 3 political capital.")
+        self.state.political_capital -= 3.0
+        promise.resolved = True
+        actor.memory.append(MemoryEntry(self.state.month_tick, "PROMISE_KEPT", "The executive honoured its earlier private assurance."))
+        actor.trust_score = _clip(actor.trust_score + 10.0, -100.0, 100.0)
+        actor.ideological_satisfaction = _clip(actor.ideological_satisfaction + 4.0, -100.0, 100.0)
+        self._log(f"Honoured a promise to {actor.name}; trust increased.")
+
+    def respond_correspondence(self, correspondence_id: str, response: str) -> None:
+        item = next((c for c in self.state.correspondence if c.correspondence_id == correspondence_id), None)
+        if item is None:
+            raise ValueError("Correspondence not found.")
+        if item.status != "UNREAD":
+            raise ValueError("This correspondence has already been handled.")
+        actor = self._get_actor(item.sender_id)
+        if response == "delegate":
+            if self.state.political_capital < 1.0:
+                raise ValueError("A delegated reply requires 1 political capital.")
+            self.state.political_capital -= 1.0
+            actor.trust_score = _clip(actor.trust_score + 2.0, -100.0, 100.0)
+            item.status = "REPLIED"
+        elif response == "meeting":
+            self.meet_stakeholder(item.sender_id, "listen")
+            item.status = "MEETING_HELD"
+        elif response == "dismiss":
+            actor.trust_score = _clip(actor.trust_score - 3.0, -100.0, 100.0)
+            item.status = "DISMISSED"
+        else:
+            raise ValueError("Response must be delegate, meeting or dismiss.")
+
+    def _update_stakeholders(self, macro: MacroState) -> None:
+        s = self.state
+        f = macro.fiscal
+        youth = macro.cohorts[CohortId.YOUTH_PRECARIAT]
+        prime = macro.cohorts[CohortId.PRIME_WORKING]
+        retirees = macro.cohorts[CohortId.RETIREES]
+        real_income = fmean([youth.per_capita_real_disposable_index, prime.per_capita_real_disposable_index])
+        social_target = _clip(
+            1.3 * (real_income - 100.0)
+            - 100.0 * (macro.unemployment_rate - 0.115)
+            - 70.0 * (macro.headline_cpi_annual - 0.020)
+            + 12.0 * _log_ratio(f.spend_healthcare_bn, f.baseline_spend_healthcare_bn),
+            -75.0,
+            75.0,
+        )
+        fiscal_target = _clip(
+            120.0 * (0.035 - macro.annualized_deficit_to_gdp)
+            - 0.055 * (f.sovereign_spread_bps - 65.0),
+            -75.0,
+            75.0,
+        )
+        business_target = _clip(
+            90.0 * (macro.real_gdp_growth_annual - 0.015)
+            - 90.0 * (f.corporate_tax_rate - 0.23)
+            - 0.025 * (f.sovereign_spread_bps - 65.0),
+            -75.0,
+            75.0,
+        )
+        for actor in s.stakeholders.values():
+            sid = actor.stakeholder_id
+            target = 0.45 * (s.government_approval - 50.0)
+            if sid in {"economy_minister", "technocrat_baron", "brussels", "bank_chair", "core_envoy"}:
+                target = fiscal_target
+            elif sid in {"industrial_unions", "service_unions", "labour_minister", "oldguard_baron", "welfare_minister"}:
+                target = social_target
+            elif sid == "pensioners":
+                target = _clip(1.8 * (retirees.per_capita_real_disposable_index - 100.0) + social_target * 0.45, -75.0, 75.0)
+            elif sid == "housing_movement":
+                target = _clip(-2.0 * (macro.market_rent_index - 100.0) + 1.2 * (youth.per_capita_real_disposable_index - 100.0), -75.0, 75.0)
+            elif sid == "regional_baron":
+                target = _clip(45.0 * _log_ratio(f.spend_regional_transfers_bn, 6.6) + 80.0 * (f.regional_execution_multiplier - 0.95), -75.0, 75.0)
+            elif sid in {"employers", "infra_ceo", "retail_ceo", "tech_ceo"}:
+                target = business_target
+            elif sid == "central_banker":
+                target = _clip(-100.0 * (macro.headline_cpi_annual - 0.020), -75.0, 75.0)
+            elif sid in {"court_president", "interior_minister"}:
+                target = _clip(1.5 * (s.institutional_legitimacy - 80.0) - 2.0 * s.decrees_issued, -75.0, 75.0)
+            elif sid == "opposition_leader":
+                target = _clip(45.0 - s.government_approval, -75.0, 75.0)
+            actor.ideological_satisfaction = _clip(
+                0.84 * actor.ideological_satisfaction + 0.16 * target, -100.0, 100.0
+            )
+            if s.month_tick - actor.last_contacted_month > 6:
+                actor.trust_score = _clip(0.995 * actor.trust_score + 0.005 * 10.0, -100.0, 100.0)
+
+    def _update_parliament(self, macro: MacroState) -> None:
+        s = self.state
+        government_satisfaction = fmean(
+            a.ideological_satisfaction for a in s.stakeholders.values() if a.linked_bloc == "government_core"
+        )
+        cohort_approval = fmean(c.approval_rating for c in macro.cohorts.values())
+        targets = {
+            "government_core": 50.0 + 0.45 * (s.government_approval - 50.0) + 0.20 * (s.government_cohesion - 50.0) + 0.20 * government_satisfaction,
+            "regional_allies": 45.0 + 0.25 * (s.government_approval - 50.0) + 0.35 * s.stakeholders["regional_baron"].ideological_satisfaction,
+            "left_opposition": 40.0 + 0.20 * s.stakeholders["industrial_unions"].ideological_satisfaction + 0.10 * (macro.cohorts[CohortId.YOUTH_PRECARIAT].approval_rating - 50.0),
+            "liberal_opposition": 35.0 + 0.20 * s.stakeholders["employers"].ideological_satisfaction,
+            "conservative_opposition": 25.0 - 0.20 * (s.government_approval - 50.0),
+        }
+        for bloc_id, bloc in s.blocs.items():
+            bloc.support = _clip(0.90 * bloc.support + 0.10 * targets[bloc_id], 0.0, 100.0)
+            bloc.lobbying_bonus *= 0.72
+        cohesion_target = _clip(
+            45.0 + 0.20 * government_satisfaction + 0.20 * s.political_capital + 0.15 * s.institutional_legitimacy,
+            0.0,
+            100.0,
+        )
+        s.government_cohesion = _clip(0.90 * s.government_cohesion + 0.10 * cohesion_target, 0.0, 100.0)
+        approval_target = 0.85 * cohort_approval + 0.15 * (0.60 * s.institutional_legitimacy)
+        s.government_approval = _clip(0.88 * s.government_approval + 0.12 * approval_target, 0.0, 100.0)
+        s.institutional_legitimacy = _clip(s.institutional_legitimacy + 0.08, 0.0, 100.0)
+
+    def _update_promises(self, macro: MacroState) -> None:
+        for actor in self.state.stakeholders.values():
+            for memory in actor.memory:
+                if memory.kind == "PROMISE" and not memory.resolved and memory.due_month is not None and memory.due_month < self.state.month_tick:
+                    memory.resolved = True
+                    # Check verifiable condition if present
+                    if memory.verifiable_key and memory.target_threshold is not None:
+                        val = getattr(macro.fiscal, memory.verifiable_key, None)
+                        if val is not None and val >= memory.target_threshold:
+                            actor.memory.append(MemoryEntry(self.state.month_tick, "PROMISE_KEPT", f"The executive kept its commitment on {memory.verifiable_key}."))
+                            actor.trust_score = _clip(actor.trust_score + 12.0, -100.0, 100.0)
+                            actor.ideological_satisfaction = _clip(actor.ideological_satisfaction + 8.0, -100.0, 100.0)
+                            self._log(f"Kept commitment on {memory.verifiable_key} to {actor.name}; trust surged.")
+                            continue
+
+                    memory.is_broken = True
+                    actor.memory.append(MemoryEntry(self.state.month_tick, "PROMISE_BROKEN", "A private assurance expired without executive follow-through."))
+                    actor.trust_score = _clip(actor.trust_score - 10.0, -100.0, 100.0)
+                    actor.ideological_satisfaction = _clip(actor.ideological_satisfaction - 6.0, -100.0, 100.0)
+                    self._log(f"An expired promise damaged trust with {actor.name}.")
+
+    def _generate_correspondence(self, macro: MacroState) -> None:
+        pulse = BatchProxyEngines.run_world_pulse(macro, self.state)
+        for item in pulse.inbox_items:
+            self.state.correspondence.append(Correspondence(
+                correspondence_id=f"corr-{self.state.month_tick}-{item.stakeholder_id}",
+                month=self.state.month_tick,
+                sender_id=item.stakeholder_id,
+                kind=item.kind,
+                subject=item.subject,
+                body=item.body,
+            ))
+        unread = [c for c in self.state.correspondence if c.status == "UNREAD"]
+        if len(unread) > 18:
+            for itm in unread[:-18]:
+                itm.status = "ARCHIVED"
+        del self.state.correspondence[:-80]
+
+    def _generate_press(self, macro: MacroState, previous: MacroState) -> None:
+        polity = BatchProxyEngines.run_routine_polity(macro, previous, self.state)
+        for story in polity.news_stories:
+            self._news(story.outlet, story.headline, story.body, story.sentiment)
+
+    def _update_briefing(self, macro: MacroState) -> None:
+        s = self.state
+        alerts: List[str] = []
+        if macro.fiscal.sovereign_spread_bps > 200.0:
+            alerts.append(f"MARKET RISK — sovereign spread at {macro.fiscal.sovereign_spread_bps:.0f} bp.")
+        if macro.headline_cpi_annual > 0.04:
+            alerts.append(f"COST OF LIVING — headline inflation reached {100.0 * macro.headline_cpi_annual:.1f}%.")
+        if macro.unemployment_rate > 0.14:
+            alerts.append(f"LABOUR — unemployment is {100.0 * macro.unemployment_rate:.1f}%; union patience is finite.")
+        if macro.fiscal.pension_reserve_fund_bn < 5.0:
+            alerts.append("PENSIONS — La Hucha is close to depletion; general-budget transfers will follow.")
+        due = [b for b in s.bills if b.status == "IN_PARLIAMENT"]
+        for bill in due[:2]:
+            preview = self.preview_vote(bill)
+            alerts.append(f"CONGRESS — {bill.title}: vote M{bill.vote_month}, current whip count {preview.ayes}/176.")
+        if s.censure_risk > 0.40:
+            alerts.append(f"POLITICAL CRISIS — Constructive Censure Risk elevated ({100.0 * s.censure_risk:.0f}%).")
+        if s.political_capital < 20.0:
+            alerts.append("CHIEF OF STAFF — political capital is low; defer new fights and rebuild consent.")
+        if s.election is None:
+            alerts.append(f"TERM — {max(0, s.election_month - macro.month_tick)} months remain before the general election.")
+        alerts.append(
+            f"FLASH — growth {100.0 * macro.real_gdp_growth_annual:.1f}%, CPI {100.0 * macro.headline_cpi_annual:.1f}%, cohesion {s.government_cohesion:.0f}, capital {s.political_capital:.0f}."
+        )
+        s.briefing = alerts[:7]
+
+    def _check_constructive_censure(self) -> None:
+        s = self.state
+        alienated_barons = 0
+        for bid in ["technocrat_baron", "oldguard_baron", "regional_baron"]:
+            if s.stakeholders[bid].ideological_satisfaction < -30.0:
+                alienated_barons += 1
+
+        if alienated_barons >= 2 and s.government_approval < 32.0:
+            s.censure_risk = min(1.0, s.censure_risk + 0.25)
+            if s.censure_risk >= 1.0:
+                s.campaign_status = "OUSTED_BY_CENSURE"
+                self._news(
+                    "The Parliamentary Wire",
+                    "Government falls in Constructive Vote of No Confidence",
+                    "A cross-party motion in Congress unseats the Prime Minister following coalition collapse.",
+                    "WARNING",
+                )
+                self._log("The government fell in a Constructive Vote of No Confidence (Moción de Censura).")
+        else:
+            s.censure_risk = max(0.0, s.censure_risk - 0.15)
+
+    def _resolve_election(self, macro: MacroState) -> None:
+        s = self.state
+        gov_vote = _clip(macro.headline_voting_intention_gov, 8.0, 48.0)
+        raw_votes = {
+            "government_core": gov_vote,
+            "regional_allies": _clip(10.0 + 0.05 * s.stakeholders["regional_baron"].ideological_satisfaction, 4.0, 16.0),
+            "left_opposition": _clip(13.0 + 0.04 * (50.0 - macro.cohorts[CohortId.YOUTH_PRECARIAT].approval_rating), 5.0, 22.0),
+            "liberal_opposition": _clip(11.0 + 0.03 * s.stakeholders["employers"].ideological_satisfaction, 4.0, 20.0),
+            "conservative_opposition": _clip(29.0 + 0.10 * (50.0 - s.government_approval), 15.0, 43.0),
+        }
+        total = sum(raw_votes.values())
+        shares = {key: 100.0 * value / total for key, value in raw_votes.items()}
+        quotients = sorted(
+            ((votes / divisor, bloc_id) for bloc_id, votes in raw_votes.items() for divisor in range(1, 351)),
+            key=lambda item: (-item[0], item[1]),
+        )
+        seats = {bloc_id: 0 for bloc_id in raw_votes}
+        for _, bloc_id in quotients[:350]:
+            seats[bloc_id] += 1
+        coalition_seats = seats["government_core"] + seats["regional_allies"]
+        if coalition_seats >= 176:
+            outcome = "RE_ELECTED"
+        elif coalition_seats + seats["left_opposition"] >= 176:
+            outcome = "COALITION_REQUIRED"
+        else:
+            outcome = "DEFEATED"
+        from .state import ElectionResult
+        s.election = ElectionResult(macro.month_tick, shares, seats, coalition_seats, outcome)
+        s.campaign_status = "TERM_COMPLETE"
+        s.legacy = self._compute_legacy(macro)
+        self._news(
+            "The Parliamentary Wire",
+            f"Election night: {outcome.replace('_', ' ').title()}",
+            f"The outgoing government and regional allies control {coalition_seats} of 350 seats.",
+            "POSITIVE" if outcome == "RE_ELECTED" else "WARNING",
+        )
+        self._log(f"The 48-month term ended: {outcome}; legacy assessment published.")
+
+    def _compute_legacy(self, macro: MacroState) -> Dict[str, float]:
+        s = self.state
+        prosperity = _clip(
+            55.0 + 500.0 * (macro.real_gdp_growth_annual - 0.015)
+            - 220.0 * (macro.unemployment_rate - 0.115)
+            - 100.0 * max(0.0, macro.net_wealth_gini - 0.585),
+            0.0,
+            100.0,
+        )
+        stability = _clip(
+            90.0 - 500.0 * abs(macro.headline_cpi_annual - 0.020)
+            - 0.05 * max(0.0, macro.fiscal.sovereign_spread_bps - 65.0)
+            - 150.0 * max(0.0, macro.annualized_deficit_to_gdp - 0.03),
+            0.0,
+            100.0,
+        )
+        institutions = _clip(
+            0.45 * s.institutional_legitimacy + 45.0 * macro.expectations.institutional_credibility
+            - 8.0 * macro.budget.years_prorogued - (15.0 if macro.fiscal.troika_memorandum_active else 0.0),
+            0.0,
+            100.0,
+        )
+        future = _clip(
+            50.0 + 80.0 * (macro.active_human_capital_h - 1.0)
+            + 60.0 * (macro.green_energy_share - 0.42)
+            + 0.08 * (macro.public_infra_grid_rail_bn - 780.0),
+            0.0,
+            100.0,
+        )
+        mandate = _clip(0.55 * s.government_approval + 0.45 * s.government_cohesion, 0.0, 100.0)
+        overall = 0.25 * prosperity + 0.25 * stability + 0.20 * institutions + 0.20 * future + 0.10 * mandate
+        return {
+            "shared_prosperity": prosperity,
+            "economic_stability": stability,
+            "institutional_strength": institutions,
+            "future_foundations": future,
+            "political_mandate": mandate,
+            "historical_legacy": overall,
+        }
+
+    def _get_actor(self, stakeholder_id: str):
+        try:
+            return self.state.stakeholders[stakeholder_id]
+        except KeyError as exc:
+            raise ValueError("Unknown stakeholder.") from exc
+
+    def _get_bill(self, bill_id: str) -> BillState:
+        bill = next((b for b in self.state.bills if b.bill_id == bill_id), None)
+        if bill is None:
+            raise ValueError("Bill not found.")
+        return bill

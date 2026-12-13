@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data Explorer — The Constrained Executive</title>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+      svg: { fontCache: "global" }
+    };
+  </script>
+  <script src="/static/vendor/mathjax/tex-svg-full.js" async></script>
+  <style>
+    :root {
+      --bg: #080c14; --panel: #101827; --card: #162032; --border: #28354c;
+      --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --good: #34d399;
+      --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: rgba(16,24,39,.97); border-bottom: 1px solid var(--border); }
+    h1 { font-size: 17px; letter-spacing: -.2px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    a, button, select, input { font: inherit; }
+    a { color: var(--accent); text-decoration: none; font-weight: 700; }
+    button { padding: 7px 11px; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 5px; cursor: pointer; font-weight: 600; }
+    button:hover { border-color: var(--accent); background: #212e45; }
+    button.primary { background: #0284c7; border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    input, select { padding: 7px 8px; color: var(--text); background: #0a101b; border: 1px solid var(--border); border-radius: 4px; }
+    label { color: var(--muted); font-size: 11px; font-weight: 700; }
+    .workspace { display: grid; grid-template-columns: 380px minmax(0,1fr); min-height: calc(100vh - 54px); }
+    .left { border-right: 1px solid var(--border); background: var(--panel); padding: 14px; overflow: auto; max-height: calc(100vh - 54px); position: sticky; top: 54px; }
+    .right { padding: 18px; min-width: 0; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; background: var(--card); border-bottom: 1px solid var(--border); }
+    .card-head h2 { font-size: 13px; }
+    .card-head span { color: var(--muted); font-size: 11px; }
+    .card-body { padding: 13px; }
+    .controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+    .wide { grid-column: 1 / -1; }
+    .stack { display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; align-items: center; gap: 7px; }
+    .list { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 5px; background: #0b1220; }
+    .series-item { display: flex; gap: 8px; padding: 8px 9px; border-bottom: 1px solid #202c40; cursor: pointer; }
+    .series-item:hover { background: rgba(56,189,248,.07); }
+    .series-item.selected { background: rgba(56,189,248,.13); }
+    .series-item input { width: 14px; height: 14px; accent-color: var(--accent); }
+    .series-label { flex: 1; min-width: 0; }
+    .series-label strong { display: block; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .meta { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 3px; }
+    .badge { padding: 1px 5px; font-size: 9px; color: var(--muted); background: #131e30; border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; }
+    .badge.accent { color: var(--accent); border-color: rgba(56,189,248,.35); }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip { padding: 2px 7px; font-size: 10px; background: #102036; border: 1px solid rgba(56,189,248,.35); color: #bae6fd; border-radius: 9px; }
+    .selector-block { padding: 8px; background: #0b1220; border: 1px solid var(--border); border-radius: 5px; }
+    .selector-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .selector-option { display: flex; align-items: center; gap: 4px; padding: 3px 6px; background: var(--card); border: 1px solid var(--border); border-radius: 4px; font-size: 10.5px; cursor: pointer; }
+    .selector-option input { width: 12px; height: 12px; }
+    .chart-wrap { min-height: 430px; background: #0a101b; border: 1px solid var(--border); border-radius: 5px; padding: 8px; }
+    svg { display: block; width: 100%; height: auto; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; color: var(--muted); font-size: 10px; }
+    .legend span::before { content:""; display:inline-block; width:12px; height:2px; margin:0 5px 3px 0; background: var(--line); }
+    .empty { min-height: 300px; display: grid; place-items: center; color: var(--muted); border: 1px dashed #334155; border-radius: 5px; }
+    .table-wrap { max-height: 500px; overflow: auto; border: 1px solid var(--border); border-radius: 5px; }
+    table { width: 100%; border-collapse: collapse; font: 11px/1.35 Consolas,Monaco,monospace; }
+    th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid #1e293b; white-space: nowrap; }
+    th { position: sticky; top: 0; z-index: 2; background: #162032; color: var(--muted); font-family: inherit; font-size: 10px; }
+    th:first-child, td:first-child { text-align: left; font-family: inherit; position: sticky; left: 0; background: #101827; z-index: 1; }
+    th:first-child { z-index: 3; background: #162032; }
+    tr:hover td { background: rgba(56,189,248,.06); }
+    .notice { min-height: 18px; margin-bottom: 9px; color: var(--muted); font-size: 11.5px; }
+    .notice.error { color: #fecaca; font-weight: 700; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(135px,1fr)); gap: 8px; }
+    .stat { padding: 9px; background: #0b1220; border: 1px solid var(--border); border-radius: 5px; }
+    .stat span { display: block; color: var(--muted); font-size: 9px; text-transform: uppercase; }
+    .stat strong { display: block; margin-top: 2px; font: 700 13px Consolas,monospace; overflow-wrap: anywhere; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .equation { padding: 10px 12px; color: #dbeafe; background: #0b1220; border: 1px solid var(--border); border-radius: 5px; overflow-x: auto; }
+    .hidden { display: none !important; }
+    .footer-note { color: var(--muted); font-size: 10.5px; }
+    @media (max-width: 1020px) { .workspace { display: block; } .left { max-height: none; position: static; border-right: 0; border-bottom: 1px solid var(--border); } }
+    @media (max-width: 700px) { header { flex-direction: column; align-items: flex-start; } .controls { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Data Explorer</h1>
+      <div style="color:var(--muted);font-size:11px;">Every selected series is read from the same audited simulation snapshots</div>
+    </div>
+    <nav class="header-actions">
+      <a href="/">← Executive Dashboard</a>
+      <button onclick="reloadCatalog()">Refresh registry</button>
+    </nav>
+  </header>
+
+  <div class="workspace">
+    <aside class="left">
+      <div class="notice" id="notice">Loading variable registry…</div>
+
+      <div class="stack" style="margin-bottom:12px;">
+        <div class="presets">
+          <button onclick="applyPreset('macro')">Macro preset</button>
+          <button onclick="applyPreset('fiscal')">Fiscal preset</button>
+          <button onclick="applyPreset('distribution')">Distribution preset</button>
+          <button onclick="applyPreset('banking')">Banking preset</button>
+        </div>
+      </div>
+
+      <div class="controls" style="margin-bottom:10px;">
+        <div class="wide">
+          <label for="search">Search</label>
+          <input id="search" type="search" placeholder="GDP, spread, Gini, unemployment…" oninput="renderVariableList()" />
+        </div>
+        <div>
+          <label for="group-filter">Group</label>
+          <select id="group-filter" onchange="renderVariableList()"><option value="">All groups</option></select>
+        </div>
+        <div>
+          <label for="unit-filter">Unit kind</label>
+          <select id="unit-filter" onchange="renderVariableList()"><option value="">All units</option></select>
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+        <strong style="font-size:12px;">Variables</strong>
+        <div>
+          <button class="sm" onclick="clearSelection()">Clear</button>
+          <span id="selection-count" style="color:var(--muted);font-size:11px;">0 selected</span>
+        </div>
+      </div>
+      <div class="list" id="series-list"></div>
+
+      <div style="margin-top:12px;">
+        <div class="controls">
+          <div><label for="month-from">From month</label><input id="month-from" type="number" min="0" value="0" /></div>
+          <div><label for="month-to">To month</label><input id="month-to" type="number" min="0" value="48" /></div>
+          <div class="wide"><label for="transform">Transformation</label><select id="transform"></select></div>
+          <div class="wide"><label for="chart-mode">Chart scale</label>
+            <select id="chart-mode">
+              <option value="index">Comparable index (first = 100)</option>
+              <option value="raw">Raw values / shared axis</option>
+              <option value="individual">Individual axes</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="selector-controls" class="stack" style="margin-top:12px;"></div>
+      <div class="row" style="margin-top:12px;">
+        <button class="primary" style="flex:1;" onclick="queryData()">Build chart & table</button>
+        <button onclick="exportCsv()">CSV</button>
+      </div>
+    </aside>
+
+    <main class="right">
+      <section class="card">
+        <div class="card-head"><h2>Selected series</h2><span id="selected-meta">No query yet</span></div>
+        <div class="card-body">
+          <div class="chips" id="selected-chips"><span class="badge">Choose variables on the left</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Chart</h2><span>Hover points for exact values</span></div>
+        <div class="card-body">
+          <div id="chart" class="empty">Build a query to plot data.</div>
+          <div class="legend" id="chart-legend"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Summary</h2><span>Selected month range</span></div>
+        <div class="card-body"><div id="summary" class="stats"><div class="empty" style="min-height:90px;">No data loaded</div></div></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Data table</h2>
+          <div><button onclick="copyCsv()">Copy CSV</button></div>
+        </div>
+        <div class="card-body">
+          <div id="table" class="empty">No data loaded</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Accounting discipline</h2><span>Units and transformations</span></div>
+        <div class="card-body">
+          <div class="equation">
+            \[
+            \Delta x_t=x_t-x_{t-1},\qquad
+            g_t=100\left(\frac{x_t}{x_{t-1}}-1\right),\qquad
+            I_t=100\frac{x_t}{x_{t_0}}
+            \]
+          </div>
+          <p class="footer-note" style="margin-top:8px;">
+            Stocks measure a level at month \(t\). Flows accumulate over a month.
+            Rates marked “% / year” are annualized. The cumulative transformation is for flows only;
+            applying it to stocks is intentionally allowed for inspection but should not be read as accounting accumulation.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let catalog = null;
+    let selected = new Set();
+    let selectedSelectors = {};
+    let currentRows = [];
+    const COLORS = ["#38bdf8","#34d399","#fbbf24","#f87171","#a78bfa","#4ade80","#fb923c","#22d3ee","#e879f9","#94a3b8"];
+    const MAX_SERIES = 14;
+
+    function el(id) { return document.getElementById(id); }
+    function setNotice(text, isError = false) {
+      const node = el("notice");
+      node.textContent = text;
+      node.className = "notice" + (isError ? " error" : "");
+    }
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>'"]/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;" })[ch]);
+    }
+    function seriesById(id) { return catalog?.series.find(item => item.series_id === id); }
+
+    async function reloadCatalog() {
+      setNotice("Loading variable registry…");
+      const response = await fetch("/api/data/catalog");
+      catalog = await response.json();
+      const groups = [...new Set(catalog.series.map(item => item.group))].sort();
+      const units = [...new Set(catalog.series.map(item => item.unit_kind))].sort();
+      el("group-filter").innerHTML = '<option value="">All groups</option>' + groups.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
+      el("unit-filter").innerHTML = '<option value="">All units</option>' + units.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join("");
+      el("transform").innerHTML = catalog.transforms.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)}</option>`).join("");
+      el("month-to").value = catalog.month_bounds.last || 48;
+      renderVariableList();
+      setNotice(`${catalog.series.length} audited variables registered from month ${catalog.month_bounds.first} to ${catalog.month_bounds.last}.`);
+    }
+
+    function renderVariableList() {
+      const search = el("search").value.trim().toLowerCase();
+      const group = el("group-filter").value;
+      const unit = el("unit-filter").value;
+      const items = catalog.series.filter(item =>
+        (!search || `${item.series_id} ${item.label} ${item.group} ${item.subgroup} ${item.unit}`.toLowerCase().includes(search)) &&
+        (!group || item.group === group) && (!unit || item.unit_kind === unit)
+      ).slice(0, 500);
+      el("series-list").innerHTML = items.map(item => {
+        const checked = selected.has(item.series_id);
+        return `<label class="series-item ${checked ? "selected" : ""}" onclick="toggleSeries('${escapeHtml(item.series_id)}', event)">
+          <input type="checkbox" ${checked ? "checked" : ""} onclick="event.stopPropagation();toggleSeries('${escapeHtml(item.series_id)}', event)">
+          <span class="series-label"><strong>${escapeHtml(item.label)}</strong>
+            <span class="meta"><span class="badge accent">${escapeHtml(item.group)}</span><span class="badge">${escapeHtml(item.subgroup)}</span><span class="badge">${escapeHtml(item.unit)}</span><span class="badge">${escapeHtml(item.value_kind)}</span></span>
+          </span>
+        </label>`;
+      }).join("") || '<div class="empty" style="margin:10px;">No variables match the filters.</div>';
+      updateSelectionUi();
+    }
+
+    function toggleSeries(seriesId, event) {
+      if (event) event.preventDefault();
+      if (selected.has(seriesId)) selected.delete(seriesId);
+      else {
+        if (selected.size >= MAX_SERIES) { setNotice(`Limit the chart to ${MAX_SERIES} variables for readable output.`, true); return; }
+        selected.add(seriesId);
+      }
+      renderVariableList();
+      renderSelectorControls();
+    }
+
+    function clearSelection() { selected.clear(); selectedSelectors = {}; renderVariableList(); renderSelectorControls(); }
+
+    function updateSelectionUi() {
+      el("selection-count").textContent = `${selected.size} selected`;
+      el("selected-chips").innerHTML = selected.size
+        ? [...selected].map(id => {
+            const spec = seriesById(id);
+            return `<span class="chip">${escapeHtml(spec.label)}</span>`;
+          }).join("")
+        : '<span class="badge">Choose variables on the left</span>';
+    }
+
+    function renderSelectorControls() {
+      const selectedSpecs = [...selected].map(seriesById).filter(Boolean);
+      const required = [...new Set(selectedSpecs.filter(s => s.selector).map(s => s.selector))];
+      if (!required.length) { el("selector-controls").innerHTML = ""; return; }
+      el("selector-controls").innerHTML = required.map(kind => {
+        const options = catalog.selectors[kind] || [];
+        const active = selectedSelectors[kind] || options.map(option => option.id);
+        selectedSelectors[kind] = active;
+        return `<div class="selector-block"><strong style="font-size:11px;">${escapeHtml(kind)}</strong>
+          <div class="selector-list">${options.map(option => `
+            <label class="selector-option"><input type="checkbox" data-kind="${escapeHtml(kind)}" data-id="${escapeHtml(option.id)}" ${active.includes(option.id) ? "checked" : ""} onchange="toggleSelector('${escapeHtml(kind)}','${escapeHtml(option.id)}',this.checked)">${escapeHtml(option.label)}</label>
+          `).join("")}</div></div>`;
+      }).join("");
+    }
+
+    function toggleSelector(kind, id, checked) {
+      const active = new Set(selectedSelectors[kind] || catalog.selectors[kind].map(option => option.id));
+      if (checked) active.add(id); else active.delete(id);
+      if (!active.size) { setNotice("Keep at least one selector active.", true); renderSelectorControls(); return; }
+      selectedSelectors[kind] = [...active];
+      renderSelectorControls();
+    }
+
+    function applyPreset(name) {
+      const presets = {
+        macro: ["hard.annualized_gdp_bn", "hard.unemployment_rate", "hard.headline_cpi_annual", "hard.sovereign_spread_bps"],
+        fiscal: ["hard.total_tax_revenue_bn", "hard.primary_expenditure_bn", "hard.total_fiscal_deficit_bn", "hard.debt_to_gdp_ratio", "hard.treasury_cash_account_bn"],
+        distribution: ["hard.income_distribution.disposable_income_gini", "hard.income_distribution.relative_poverty_rate", "hard.income_distribution.bottom_50_income_share", "hard.income_distribution.top_10_income_share"],
+        banking: ["hard.bank_npl_ratio", "hard.bank_car_ratio", "hard.banking.credit_supply_index", "hard.banking.net_bank_profit_bn", "hard.banking.net_new_credit_bn"],
+      };
+      selected = new Set(presets[name]);
+      selectedSelectors = {};
+      renderVariableList();
+      renderSelectorControls();
+      queryData();
+    }
+
+    function payload() {
+      return {
+        series_ids: [...selected],
+        selectors: selectedSelectors,
+        month_from: Number(el("month-from").value || 0),
+        month_to: Number(el("month-to").value || catalog.month_bounds.last || 48),
+        transform: el("transform").value,
+      };
+    }
+
+    function formatValue(row, value) {
+      if (row.unit_kind === "decimal_rate" && row.transform === "LEVEL") return (100 * value).toFixed(2) + "%";
+      if (row.unit_kind === "eur") return Math.round(value).toLocaleString("en-US") + " €";
+      if (row.unit_kind === "eur_bn_m" || row.unit_kind === "eur_bn") return value.toFixed(2) + " Bn €";
+      if (row.unit_kind === "millions") return value.toFixed(2) + "M";
+      if (row.unit_kind === "bps") return value.toFixed(0) + " bp";
+      return value.toFixed(3);
+    }
+
+    async function queryData() {
+      if (!selected.size) { setNotice("Select at least one variable.", true); return; }
+      setNotice("Querying simulation history…");
+      const response = await fetch("/api/data/series", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) });
+      const data = await response.json();
+      if (!response.ok) { setNotice(data.detail?.message || data.detail || "Data query rejected.", true); return; }
+      currentRows = data.rows;
+      drawChart();
+      renderSummary();
+      renderTable();
+      setNotice(`${data.row_count} series loaded from month ${el("month-from").value} to ${el("month-to").value}.`);
+      if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
+    }
+
+    function drawChart() {
+      const mode = el("chart-mode").value;
+      const container = el("chart");
+      if (!currentRows.length) { container.className = "empty"; container.textContent = "No data returned."; return; }
+      const prepared = currentRows.map((row, index) => {
+        const points = row.points.filter(point => Number.isFinite(point.value));
+        const first = points[0]?.value || 1;
+        return { ...row, color: COLORS[index % COLORS.length], points, normalizer: Math.abs(first) > 1e-9 ? first : 1 };
+      }).filter(row => row.points.length);
+      if (!prepared.length) { container.className = "empty"; container.textContent = "No finite points in the selected range."; return; }
+
+      const width = 950, height = 430, left = 68, right = 18, top = 18, bottom = 38;
+      const months = prepared.flatMap(row => row.points.map(point => point.month));
+      const monthMin = Math.min(...months), monthMax = Math.max(...months);
+      const x = month => left + (month - monthMin) / Math.max(1, monthMax - monthMin) * (width - left - right);
+
+      let yMin = Infinity, yMax = -Infinity;
+      const scaledRows = prepared.map(row => ({
+        ...row,
+        plotted: row.points.map(point => ({
+          month: point.month,
+          value: point.value,
+          y: mode === "index" ? 100 * point.value / row.normalizer : point.value,
+        })),
+      }));
+      scaledRows.forEach(row => row.plotted.forEach(point => { yMin = Math.min(yMin, point.y); yMax = Math.max(yMax, point.y); }));
+      if (mode === "index") yMin = Math.min(yMin, 100), yMax = Math.max(yMax, 100);
+      if (!Number.isFinite(yMin) || !Number.isFinite(yMax)) return;
+      const padding = Math.max(1e-6, (yMax - yMin) * .1); yMin -= padding; yMax += padding;
+      const y = value => top + (yMax - value) / (yMax - yMin) * (height - top - bottom);
+
+      let grid = "";
+      for (let i = 0; i <= 5; i++) {
+        const value = yMax - i * (yMax - yMin) / 5;
+        const yy = top + i * (height - top - bottom) / 5;
+        grid += `<line x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}" stroke="#26344b"/><text x="${left-7}" y="${yy+3}" fill="#7f8da3" font-size="9" text-anchor="end">${value.toFixed(Math.abs(yMax-yMin)<10?1:0)}</text>`;
+      }
+      for (let i = 0; i <= 6; i++) {
+        const month = monthMin + i * (monthMax-monthMin) / 6;
+        const xx = x(month);
+        grid += `<line x1="${xx}" y1="${top}" x2="${xx}" y2="${height-bottom}" stroke="#1b2739" stroke-dasharray="2 4"/><text x="${xx}" y="${height-15}" fill="#7f8da3" font-size="9" text-anchor="middle">M${Math.round(month)}</text>`;
+      }
+      if (mode === "index") grid += `<line x1="${left}" y1="${y(100)}" x2="${width-right}" y2="${y(100)}" stroke="#64748b" stroke-dasharray="4 4"/>`;
+
+      const paths = scaledRows.map(row => {
+        const line = row.plotted.map((point, i) => `${i ? "L" : "M"}${x(point.month).toFixed(1)},${y(point.y).toFixed(1)}`).join(" ");
+        const dots = row.plotted.map(point => `<circle cx="${x(point.month).toFixed(1)}" cy="${y(point.y).toFixed(1)}" r="2.2" fill="${row.color}"><title>${escapeHtml(row.label)}${row.selector_label ? " · " + escapeHtml(row.selector_label) : ""} — M${point.month}: ${escapeHtml(formatValue(row, point.value))}</title></circle>`).join("");
+        return `<path d="${line}" fill="none" stroke="${row.color}" stroke-width="2"/>${dots}`;
+      }).join("");
+
+      container.className = "chart-wrap";
+      container.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Selected simulation data">${grid}${paths}</svg>`;
+      el("chart-legend").innerHTML = scaledRows.map(row => `<span style="--line:${row.color}">${escapeHtml(row.label)}${row.selector_label ? " · " + escapeHtml(row.selector_label) : ""}</span>`).join("");
+    }
+
+    function renderSummary() {
+      if (!currentRows.length) return;
+      el("summary").innerHTML = currentRows.map(row => {
+        const values = row.points.map(point => point.value);
+        const first = values[0], last = values[values.length - 1];
+        const min = Math.min(...values), max = Math.max(...values);
+        const mean = values.reduce((a,b) => a+b,0) / values.length;
+        const fmt = value => formatValue(row, value);
+        return `<div class="stat"><span>${escapeHtml(row.label)}${row.selector_label ? " · " + escapeHtml(row.selector_label) : ""}</span>
+          <strong>First ${fmt(first)}</strong>
+          <span style="display:block;">Last ${fmt(last)} · Mean ${fmt(mean)}</span>
+          <span style="display:block;">Min ${fmt(min)} · Max ${fmt(max)}</span></div>`;
+      }).join("");
+      el("selected-meta").textContent = `${currentRows.length} series · ${el("transform").selectedOptions[0].textContent}`;
+    }
+
+    function renderTable() {
+      if (!currentRows.length) return;
+      const rows = [];
+      currentRows.forEach(row => row.points.forEach(point => rows.push({ row, point })));
+      rows.sort((a,b) => a.point.month - b.point.month || a.row.label.localeCompare(b.row.label));
+      el("table").className = "table-wrap";
+      el("table").innerHTML = `<table><thead><tr><th>Series</th><th>Selector</th><th>Month</th><th>Value</th><th>Unit</th></tr></thead><tbody>
+        ${rows.map(entry => `<tr><td>${escapeHtml(entry.row.series_id)}</td><td>${escapeHtml(entry.row.selector_label || "—")}</td><td>${entry.point.month}</td><td><strong>${escapeHtml(formatValue(entry.row, entry.point.value))}</strong></td><td>${escapeHtml(entry.row.unit)}</td></tr>`).join("")}
+      </tbody></table>`;
+    }
+
+    function csv() {
+      const lines = ["series_id,label,selector_id,selector_label,month,value,unit,transform"];
+      currentRows.forEach(row => row.points.forEach(point => {
+        const label = String(row.label).replace(/"/g,'""');
+        const selector = String(row.selector_label || "").replace(/"/g,'""');
+        lines.push(`"${row.series_id}","${label}","${row.selector_id || ""}","${selector}",${point.month},${point.value},"${row.unit}","${row.transform}"`);
+      }));
+      return lines.join("\n");
+    }
+
+    async function exportCsv() {
+      const response = await fetch("/api/data/export", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload()) });
+      if (!response.ok) { setNotice("CSV export rejected.", true); return; }
+      const text = await response.text();
+      const blob = new Blob([text], { type: "text/csv" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "constrained-executive-data.csv";
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    async function copyCsv() {
+      try { await navigator.clipboard.writeText(csv()); setNotice("Filtered CSV copied to the clipboard."); }
+      catch { setNotice("Clipboard access was blocked by the browser.", true); }
+    }
+
+    reloadCatalog();
+  </script>
+</body>
+</html>

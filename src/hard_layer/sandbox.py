@@ -8,9 +8,8 @@ oil/climate/ECB shocks, as well as demonstrating the Clamped Enum Bridge.
 from __future__ import annotations
 import time
 from typing import List
-import numpy as np
 
-from .state import CohortId, SectorId, MacroState
+from .state import CohortId, MacroState
 from .engine import HardLayerEngine
 from .clamped_bridge import (
     ClampedPolicyPayload,

@@ -9,7 +9,7 @@ Converts free-form bill titles and text written by the player into:
 """
 
 from __future__ import annotations
-from typing import Dict, List, Optional
+from typing import Dict, List
 from pydantic import BaseModel, Field
 
 from src.dmaster.llm_client import CLIENT
@@ -36,6 +36,79 @@ class DraftedBillAnalysis(BaseModel):
     bloc_alignment: Dict[str, float] = Field(default_factory=dict)
     payloads: List[ClampedPolicyPayload] = Field(default_factory=list)
     key_stakeholder_reactions: Dict[str, str] = Field(default_factory=dict)
+
+
+PARLIAMENTARY_BLOCS = (
+    "government_core",
+    "regional_allies",
+    "left_opposition",
+    "liberal_opposition",
+    "conservative_opposition",
+)
+MAX_DRAFTED_PAYLOADS = 4
+MAX_BLOC_ALIGNMENT = 30.0
+_RISK_LEVELS = {"LOW", "MODERATE", "HIGH"}
+
+
+def _bounded(value: float, low: float, high: float, default: float) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    if number != number:  # NaN
+        return default
+    return max(low, min(high, number))
+
+
+def sanitize_analysis(analysis: DraftedBillAnalysis, title: str, route: str) -> DraftedBillAnalysis:
+    """Clamp a drafting analysis (LLM or fallback) before it can touch game state.
+
+    The player chooses the route; generated text only describes the bill. Costs,
+    controversy and alignments are bounded, payloads are de-duplicated by target
+    and capped, so a free-text bill can never be cheaper or stronger than the
+    catalogue allows.
+    """
+    seen = set()
+    payloads: List[ClampedPolicyPayload] = []
+    for payload in analysis.payloads:
+        if payload.target_variable in seen:
+            continue
+        seen.add(payload.target_variable)
+        payloads.append(payload)
+        if len(payloads) >= MAX_DRAFTED_PAYLOADS:
+            break
+    if not payloads:
+        payloads.append(
+            ClampedPolicyPayload(
+                source_agent="Natural_Language_Drafting_Desk",
+                policy_id="custom_bill:credibility",
+                target_variable=TargetVariable.INSTITUTIONAL_CREDIBILITY,
+                impact_tier=ImpactTier.MINOR_INCREASE,
+                lag_archetype=LagArchetype.RAMP_UP_3_TO_9M,
+            )
+        )
+    alignment = {
+        bloc: _bounded(analysis.bloc_alignment.get(bloc, 0.0), -MAX_BLOC_ALIGNMENT, MAX_BLOC_ALIGNMENT, 0.0)
+        for bloc in PARLIAMENTARY_BLOCS
+    }
+    risk = str(analysis.constitutional_challenge_risk).upper()
+    # Each effect is a real policy lever: more effects cost more capital.
+    cost_floor = 6.0 + 2.0 * len(payloads)
+    cost = _bounded(analysis.political_cost, cost_floor, 25.0, 12.0)
+    return analysis.model_copy(update={
+        "title": (analysis.title or title or "Custom Executive Measure").strip()[:120],
+        "summary": (analysis.summary or "").strip()[:600],
+        "route": route,
+        "political_cost": cost * (1.15 if route == "decree" else 1.0),
+        "controversy": _bounded(analysis.controversy, 0.05, 0.95, 0.45),
+        "is_urgent_necessity": bool(analysis.is_urgent_necessity),
+        "constitutional_challenge_risk": risk if risk in _RISK_LEVELS else "MODERATE",
+        "bloc_alignment": alignment,
+        "payloads": payloads,
+        "key_stakeholder_reactions": {
+            str(k)[:40]: str(v)[:300] for k, v in list(analysis.key_stakeholder_reactions.items())[:6]
+        },
+    })
 
 
 class LegislativeDraftingDesk:
@@ -156,7 +229,7 @@ class LegislativeDraftingDesk:
                 title=title or "Custom Executive Measure",
                 summary=text[:250] if text else "Executive reform initiative.",
                 route=route,
-                political_cost=12.0 if route == "ordinary" else 15.0,
+                political_cost=8.0 + 2.0 * len(payloads),
                 controversy=0.45,
                 is_urgent_necessity=bool("urgent" in lower or "emergency" in lower or "crisis" in lower),
                 constitutional_challenge_risk="HIGH" if route == "decree" and "urgent" not in lower else "LOW",
@@ -179,13 +252,17 @@ class LegislativeDraftingDesk:
 
         Map the legislation strictly into:
         1. ClampedPolicyPayload list using allowed TargetVariable, ImpactTier, and LagArchetype.
-        2. Five parliamentary bloc alignments (government_core, regional_allies, left_opposition, liberal_opposition, conservative_opposition).
-        3. Constitutional Court risk if issued as a decree.
+        2. Five parliamentary bloc alignments (government_core, regional_allies, left_opposition, liberal_opposition, conservative_opposition),
+           each between -30 and +30 points of support relative to their usual stance.
+        3. Constitutional Court risk if issued as a decree (LOW, MODERATE or HIGH).
+        At most 4 payloads, one per TargetVariable. Use HIGH tiers only for sweeping measures.
+        political_cost is 6-25 (bigger, more controversial reforms cost more); controversy is 0-1.
         """
 
-        return CLIENT.generate_structured(
+        analysis = CLIENT.generate_structured(
             prompt=prompt,
             response_model=DraftedBillAnalysis,
             system_instruction="You are the Legislative Drafting Sub-Agent. Map natural language bills into validated ClampedPolicyPayload schemas.",
             fallback_fn=deterministic_fallback,
         )
+        return sanitize_analysis(analysis, title, route)

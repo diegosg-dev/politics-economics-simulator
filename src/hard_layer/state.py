@@ -384,7 +384,6 @@ class FiscalState:
     real_base_unemp_benefit_k: float = 0.95   # Real base unemployment benefit (t=0 EUR k)
     retirement_age: float = 65.0              # Statutory Retirement Age RetAge_t (baseline 65.0, [62.0, 68.0])
     cpi_pension_indexation: bool = True       # CPI Indexation toggle
-    erte_Controls_active: bool = False        # Legacy alias
     erte_decree_active: bool = False          # \mathbb{I}_{ERTE,t} \in {0, 1} (Emergency ERTE Furlough Decree)
 
     ss_monthly_revenue_bn: float = 0.0        # Payroll Taxes(\tau_{SS} * W_t L_t^{formal})

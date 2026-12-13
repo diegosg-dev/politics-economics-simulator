@@ -1,4 +1,4 @@
-﻿"""Canonical metadata registry for the simulation Data Explorer.
+"""Canonical metadata registry for the simulation Data Explorer.
 
 The explorer deliberately refuses arbitrary paths. Every queryable series is
 declared here with a stable identifier, source snapshot, unit, accounting kind
@@ -9,7 +9,7 @@ audited definitions used by the simulation.
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
 @dataclass(frozen=True)
@@ -458,3 +458,123 @@ def selector_names(catalog: Dict[str, Any]) -> Dict[str, Dict[str, str]]:
         result[kind] = {str(item["id"]): item["label"] for item in items}
     return result
 
+
+
+TRANSFORMS = ("LEVEL", "CHANGE", "PCT_CHANGE", "INDEX_100", "CUMULATIVE")
+
+
+class UnknownSeriesError(ValueError):
+    def __init__(self, series_ids: List[str]) -> None:
+        super().__init__(f"Unknown data series: {', '.join(series_ids)}")
+        self.series_ids = series_ids
+
+
+def _finite(value: float) -> bool:
+    return value == value
+
+
+def _transform(values: List[float], transform: str, unit: str) -> Tuple[List[float], str]:
+    if transform == "CHANGE":
+        return [
+            values[i] - values[i - 1] if i and _finite(values[i]) and _finite(values[i - 1]) else float("nan")
+            for i in range(len(values))
+        ], f"{unit} Δ/month"
+    if transform == "PCT_CHANGE":
+        return [
+            100.0 * (values[i] / values[i - 1] - 1.0)
+            if i and _finite(values[i]) and _finite(values[i - 1]) and abs(values[i - 1]) > 1e-12
+            else float("nan")
+            for i in range(len(values))
+        ], "% change / month"
+    if transform == "INDEX_100":
+        first = next((value for value in values if _finite(value)), 0.0)
+        return [
+            100.0 * value / first if _finite(value) and abs(first) > 1e-12 else float("nan")
+            for value in values
+        ], "Index (first = 100)"
+    if transform == "CUMULATIVE":
+        running, out = 0.0, []
+        for value in values:
+            if _finite(value):
+                running += value
+            out.append(running)
+        return out, f"{unit} cumulative"
+    return list(values), unit
+
+
+def build_series_rows(
+    series_ids: List[str],
+    selectors: Dict[str, List[Any]],
+    transform: str,
+    hard_snapshots: List[Dict[str, Any]],
+    political_snapshots: List[Dict[str, Any]],
+    month_from: Optional[int] = None,
+    month_to: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """Resolve catalogue series against serialized monthly snapshots.
+
+    Raises ``ValueError`` for unknown series/transforms or bad month bounds.
+    """
+    unknown = [series_id for series_id in series_ids if series_id not in CATALOG]
+    if unknown:
+        raise UnknownSeriesError(unknown[:20])
+    if transform not in TRANSFORMS:
+        raise ValueError(f"Unknown transform: {transform}")
+    if month_from is not None and month_to is not None and month_from > month_to:
+        raise ValueError("month_from must not exceed month_to.")
+    if len(hard_snapshots) != len(political_snapshots):
+        raise RuntimeError("Hard and political histories are misaligned.")
+
+    payload = catalog_payload()
+    low = -10**9 if month_from is None else month_from
+    high = 10**9 if month_to is None else month_to
+    months = [int(snapshot["month_tick"]) for snapshot in hard_snapshots]
+    rows = []
+    for spec in (CATALOG[series_id] for series_id in series_ids):
+        if spec.selector:
+            selector_ids = selectors.get(spec.selector) or [item["id"] for item in payload["selectors"][spec.selector]]
+        else:
+            selector_ids = [None]
+        for selector_id in selector_ids:
+            values: List[float] = []
+            for hard_snapshot, politics_snapshot in zip(hard_snapshots, political_snapshots):
+                source = hard_snapshot if spec.source == "hard" else politics_snapshot
+                try:
+                    values.append(resolve_value(source, spec, selector_id))
+                except (KeyError, TypeError, ValueError):
+                    values.append(float("nan"))
+            output_values, unit = _transform(values, transform, spec.unit)
+            rows.append({
+                "series_id": spec.series_id,
+                "label": spec.label,
+                "group": spec.group,
+                "subgroup": spec.subgroup,
+                "unit": unit,
+                "unit_kind": spec.unit_kind,
+                "value_kind": spec.value_kind,
+                "source": spec.source,
+                "transform": transform,
+                "selector": spec.selector,
+                "selector_id": None if selector_id is None else str(selector_id),
+                "selector_label": None if selector_id is None else payload["selector_names"].get(spec.selector or "", {}).get(str(selector_id), str(selector_id)),
+                "description": spec.description,
+                "points": [
+                    {"month": month, "value": value}
+                    for month, value in zip(months, output_values)
+                    if _finite(value) and low <= month <= high
+                ],
+            })
+    return rows
+
+
+def rows_to_csv(rows: List[Dict[str, Any]]) -> str:
+    lines = ["series_id,label,selector_id,selector_label,unit,transform,month,value"]
+    for row in rows:
+        label = str(row["label"]).replace('"', '""')
+        selector_label = str(row.get("selector_label") or "").replace('"', '""')
+        for point in row["points"]:
+            lines.append(
+                f'"{row["series_id"]}","{label}","{row.get("selector_id") or ""}","{selector_label}",'
+                f'"{row["unit"]}","{row["transform"]}",{point["month"]},{point["value"]:.10g}'
+            )
+    return "\n".join(lines) + "\n"

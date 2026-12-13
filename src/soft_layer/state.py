@@ -20,6 +20,9 @@ class MemoryEntry:
     resolved: bool = False
     verifiable_key: Optional[str] = None
     target_threshold: Optional[float] = None
+    # How the verifiable value is judged against ``target_threshold``:
+    # "at_least" (value >= threshold) or "at_most" (value <= threshold).
+    comparison: str = "at_least"
     is_broken: bool = False
 
 
@@ -39,6 +42,10 @@ class StakeholderState:
     last_contacted_month: int = 0
     is_minister: bool = False
     ministry_portfolio: Optional[str] = None
+    # Conversational turns held this month: later turns carry less weight,
+    # so repeating the same pitch cannot farm trust or bloc support.
+    dialogue_month: int = -1
+    dialogue_turns: int = 0
 
 
 @dataclass
@@ -84,6 +91,12 @@ class BillState:
     whip_used: bool = False
     amendments: List[str] = field(default_factory=list)
     custom_payloads: Optional[List[Any]] = None
+    # Bloc alignment for bills outside ``BILL_CATALOG`` (drafted bills).
+    alignment: Dict[str, float] = field(default_factory=dict)
+    summary: Optional[str] = None
+    # Decree-laws must be validated by Congress (convalidacion) at ``vote_month``:
+    # None while pending, then True/False. Ordinary bills leave it None.
+    convalidated: Optional[bool] = None
 
 
 @dataclass
@@ -137,3 +150,7 @@ class PoliticalState:
     action_log: List[str] = field(default_factory=list)
     election: Optional[ElectionResult] = None
     legacy: Dict[str, float] = field(default_factory=dict)
+    # Annual PGE votes in Congress (most recent last) and the whip state of
+    # the proposal currently on the order paper.
+    budget_votes: List[Dict[str, Any]] = field(default_factory=list)
+    budget_whip_year: Optional[int] = None

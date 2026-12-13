@@ -2,16 +2,16 @@
 
 > [!IMPORTANT]
 > **Core Architectural Mandate: LLM-First Generative Statecraft Anchored in Deterministic Math**
-> The foundational soul of this project (from **[Brain Dump.md](file:///c:/Users/diego/projects/PoliticsEconomicsSimulator/docs/references/Brain%20Dump.md)**, **[Full Philosophy of the Game.md](file:///c:/Users/diego/projects/PoliticsEconomicsSimulator/docs/references/Full%20Philosophy%20of%20the%20Game.md)**, and **[Master Specification v3.0](file:///c:/Users/diego/projects/PoliticsEconomicsSimulator/master_architecture_systems_specification.md)**) is **not** a menu-driven clicking game.
+> The foundational soul of this project (from **[Brain Dump.md](../references/Brain%20Dump.md)**, **[Full Philosophy of the Game.md](../references/Full%20Philosophy%20of%20the%20Game.md)**, and **[Master Specification v3.0](master_architecture_systems_specification_v3.0.md)**) is **not** a menu-driven clicking game.
 >
 > Phases 1–4 built the "body" of the nation: the deterministic Stock-Flow Consistent (SFC) economy (`src/hard_layer/`) and the temporary deterministic political skeleton (`src/soft_layer/`).
-> **Phases 5, 6, and 7 build the "brain": the LLM-driven DMaster, Stanford *Smallville*-style generative stakeholder agents with persistent semantic memory, natural-language lawmaking, and live conversational politics**—all safely connected to the Hard Layer via [`ClampedBridgeEngine`](file:///c:/Users/diego/projects/PoliticsEconomicsSimulator/src/hard_layer/clamped_bridge.py).
+> **Phases 5, 6, and 7 build the "brain": the LLM-driven DMaster, Stanford *Smallville*-style generative stakeholder agents with persistent semantic memory, natural-language lawmaking, and live conversational politics**—all safely connected to the Hard Layer via [`ClampedBridgeEngine`](../../src/hard_layer/clamped_bridge.py).
 
 ---
 
 ## Executive Diagnosis: Transitioning from the Phase 3–4 Deterministic Proxy to True LLM Statecraft
 
-Right now, [`src/soft_layer/engine.py`](file:///c:/Users/diego/projects/PoliticsEconomicsSimulator/src/soft_layer/engine.py) explicitly notes at the top of the file:
+Right now, [`src/soft_layer/engine.py`](../../src/soft_layer/engine.py) explicitly notes at the top of the file:
 > *"This is deliberately not an LLM imitation. It is the inexpensive always-on political proxy... A future conversational DMaster can call the same actions and must still use the Clamped Bridge for economic effects."*
 
 Because of that temporary proxy, the player currently interacts with politics by:
@@ -69,13 +69,13 @@ To make an LLM-driven game fast, cheap, and deterministic in its data contracts:
   - Construct a canonical, frozen **System Prefix** containing:
     1. The constitutional rules of the Spain-archetype Eurozone member state.
     2. The complete directory of 25 stakeholders (roles, factions, red lines).
-    3. The exact definitions of all `TargetVariable`, `ImpactTier`, `LagArchetype`, and `DiagnosticChannel` enums from [`src/hard_layer/clamped_bridge.py`](file:///c:/Users/diego/projects/PoliticsEconomicsSimulator/src/hard_layer/clamped_bridge.py).
+    3. The exact definitions of all `TargetVariable`, `ImpactTier`, `LagArchetype`, and `DiagnosticChannel` enums from [`src/hard_layer/clamped_bridge.py`](../../src/hard_layer/clamped_bridge.py).
   - Because this prefix never changes across calls, prefix caching cuts input token latency and cost by $>80\%$.
 - **Strict Pydantic Structured Output Enforcement:**
   - Every LLM call passes a `pydantic.BaseModel` schema (`extra="forbid"`) and validates the response before it touches game state.
 
 ### 5.2 Replacing Hardcoded Templates with the 3 Monthly Batch Proxy LLM Calls (`src/dmaster/proxies.py`)
-During `Campaign.step_month()`, replace the hardcoded string generators in [`PoliticalEngine`](file:///c:/Users/diego/projects/PoliticsEconomicsSimulator/src/soft_layer/engine.py) with the **Three Batch Proxy LLM Calls** defined in Section 5.2 of the Master Specification:
+During `Campaign.step_month()`, replace the hardcoded string generators in [`PoliticalEngine`](../../src/soft_layer/engine.py) with the **Three Batch Proxy LLM Calls** defined in Section 5.2 of the Master Specification:
 
 1. **`Proxy_World_Pulse` (The Dormant Stakeholder Ventriloquist):**
    - **Input:** Compact JSON diff of `MacroState` ($t-1 \to t$), active laws, and the 25 stakeholders' current `trust_score`, `ideological_satisfaction`, `red_lines`, and recent `memory` entries.
@@ -130,7 +130,7 @@ Transform legislation from a 7-item dropdown into a true **Natural-Language Legi
 **Objective:** Replace the 1-click `"listen / conciliate / pressure"` buttons with **live multi-turn natural-language conversations** with all 25 stakeholders, backed by a **Smallville-style Persistent Semantic Memory & Reflection Stream**, **Hypocrisy Detection**, and **Live Debate / Interview Sessions**.
 
 ### 6.1 The Smallville-Style Persistent Memory & Reflection Ledger (`src/dmaster/memory.py`)
-In **[Brain Dump.md](file:///c:/Users/diego/projects/PoliticsEconomicsSimulator/docs/references/Brain%20Dump.md)**, you wrote:
+In **[Brain Dump.md](../references/Brain%20Dump.md)**, you wrote:
 > *"A robust memory system must exist, but it must be efficient. If simulating a presidential term, a cabinet member has to remember 2 years later that you promised him help to become governor of his state."*
 
 We upgrade `StakeholderState.memory` from a flat list of strings to a **3-Tier Smallville Memory Architecture**:
@@ -162,7 +162,7 @@ When the player opens a meeting with any of the 25 stakeholders (or schedules a 
     - `leak_triggered`: Boolean evaluated by `Agent_Backstab_Leaker` if the player threatened them or proposed a cynical backroom deal while `leak_propensity` is high.
 
 ### 6.3 Public Rhetoric vs. Backroom Reality: Media Interviews, Press Conferences & `Agent_Hypocrisy_Inquisitor`
-In **[Full Philosophy of the Game.md](file:///c:/Users/diego/projects/PoliticsEconomicsSimulator/docs/references/Full%20Philosophy%20of%20the%20Game.md)**, you highlighted:
+In **[Full Philosophy of the Game.md](../references/Full%20Philosophy%20of%20the%20Game.md)**, you highlighted:
 > *"Gameplay thrives on the tension between what you say on television and what you negotiate behind closed doors. Promising voters you will protect social spending while quietly assuring creditors of fiscal austerity creates high-stakes political drama when leaks occur."*
 
 We implement this exact loop:

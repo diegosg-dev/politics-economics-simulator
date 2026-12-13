@@ -122,6 +122,8 @@ class HardLayerEngine:
         self.baseline_leontief_demand: np.ndarray = np.ones(7, dtype=np.float64)
         self.baseline_potential_output: np.ndarray = np.ones(7, dtype=np.float64)
         self.baseline_tfp_sec3: float = 1.0
+        # Provisional windows read during calibration; re-seeded below from the
+        # calibrated t=0 fiscal position.
         self._deficit_window: List[float] = [0.0] * 12
         self._nominal_gdp_window: List[float] = [120.0] * 12
         self._calibrate_initial_equilibrium()
@@ -147,7 +149,6 @@ class HardLayerEngine:
         wealth Gini, and fiscal balances so that all Section 3.7.8 Master Calibration Table targets hold at t=0.
         """
         s = self.state
-        f = s.fiscal
 
         # Sync sectoral VAT rates with FiscalState disaggregated VAT levers at t=0
         self._sync_sectoral_vat_rates(is_init=True)
@@ -1019,21 +1020,18 @@ class HardLayerEngine:
         """
         s = self.state
         f = s.fiscal
-        month_of_year = f.calendar_month
-        is_summer_season = 5 <= month_of_year <= 8
 
         # Labor Tax Wedge \tau_L = \tau_{IRPF} + \tau_{SS}
         avg_irpf = s.cohorts[CohortId.PRIME_WORKING].irpf_effective_rate
         s.labor_tax_wedge = float(avg_irpf + f.payroll_tax_rate_ss)
         smi_pressure = (f.minimum_wage_smi_k - 1.134) / 1.134
-        firing_pressure = ((f.firing_cost_indef_months - 20.0) / 20.0) * (1.15 - f.state_capacity_xi)
 
         # 1. Skill-Biased Labor Shares & Sectoral Target Labor Demand / Vacancies / Layoffs
         total_vacancies = 0.0
         total_layoffs = 0.0
         eta_fire_temp = 0.22
         eta_fire_indef = 0.035 / max(0.25, 1.0 + (f.firing_cost_indef_months - 20.0) / 20.0)
-        erte_active = bool(f.erte_decree_active or f.erte_Controls_active)
+        erte_active = bool(f.erte_decree_active)
 
         for j, sec in s.sectors.items():
             # Endogenous Skill-Biased Labor Shares (Sec 3.7.3.A)
@@ -1066,10 +1064,8 @@ class HardLayerEngine:
                 if j in (SectorId.TOURISM_HOSPITALITY, SectorId.TECH_PHARMA_SERVICES)
                 else 0.0
             )
-            seasonal_tour = (
-                0.012 if (j == SectorId.TOURISM_HOSPITALITY and is_summer_season)
-                else (-0.006 if j == SectorId.TOURISM_HOSPITALITY else 0.0)
-            )
+            # TODO(model): a summer tourism hiring term (+1.2% / -0.6%) was
+            # computed here but never applied to labour demand.
             ulc_drag = max(0.0, (sec.avg_wage_w / max(1e-6, sec.effective_tfp_a)) / max(1e-6, sec.baseline_unit_labor_cost_real) - 1.05)
             # Labor demand responds gradually to the output gap. Using a level
             # target (rather than compounding a large gap coefficient every
@@ -1216,9 +1212,22 @@ class HardLayerEngine:
             )
             sec.monthly_hires = float(sec_hires)
             formal_prev = max(1e-6, sec.formal_labor)
-            hire_temp_share = float(np.clip(sec.labor_temporales / formal_prev, 0.05, 0.70))
+            # Labour reforms shift the contract mix of *new* hires; the stock then
+            # adjusts gradually through churn. Zero offset leaves the baseline intact.
+            hire_temp_share = float(np.clip(
+                sec.labor_temporales / formal_prev + clamped_offsets[TargetVariable.TEMP_CONTRACT_SUBSTITUTION],
+                0.05,
+                0.70,
+            ))
             sec.labor_temporales = float(sec.labor_temporales + hire_temp_share * sec_hires)
             sec.labor_indefinidos = float(sec.labor_indefinidos + (1.0 - hire_temp_share) * sec_hires)
+            contract_reform = clamped_offsets[TargetVariable.TEMP_CONTRACT_SUBSTITUTION]
+            if contract_reform < 0.0:
+                # A reform restricting temporary contracts also converts part of
+                # the existing temporary stock (0.5 * |offset| per month).
+                conversions = sec.labor_temporales * min(0.05, -0.5 * contract_reform)
+                sec.labor_temporales = float(sec.labor_temporales - conversions)
+                sec.labor_indefinidos = float(sec.labor_indefinidos + conversions)
 
             low_margin_mult = 1.45 if j in (
                 SectorId.AGRICULTURE_FOOD,
@@ -1236,21 +1245,6 @@ class HardLayerEngine:
                 + clamped_offsets[TargetVariable.SHADOW_ECONOMY_PRESSURE]
             ) * low_margin_mult
 
-            youth_sub_boost = (
-                0.015 * ((f.spend_youth_hiring_bn - 0.3) / 0.3)
-                if j in (SectorId.TOURISM_HOSPITALITY, SectorId.TECH_PHARMA_SERVICES)
-                else 0.0
-            )
-            seasonal_tour = (
-                0.008 if (j == SectorId.TOURISM_HOSPITALITY and is_summer_season)
-                else (-0.004 if j == SectorId.TOURISM_HOSPITALITY else 0.0)
-            )
-            demand_impulse = 0.12 * sec.output_gap + youth_sub_boost + seasonal_tour
-
-            temp_sub = (
-                0.08 * firing_pressure
-                + clamped_offsets[TargetVariable.TEMP_CONTRACT_SUBSTITUTION]
-            )
             # Demand and contract substitution affect the shadow pool, while
             # formal contract stocks are governed only by the flows above.
             shadow_growth = 0.08 * shadow_pressure - 0.03 * sec.output_gap
@@ -2189,7 +2183,6 @@ class HardLayerEngine:
         """
         s = self.state
         f = s.fiscal
-        exo = s.exogenous
 
         # 1. Aggregate Active Wage, ERTE Furlough, Shadow & Corporate/Rental Income Pools
         indef_wage_pool = 0.0
@@ -2253,7 +2246,6 @@ class HardLayerEngine:
                 + s.cohorts[CohortId.HIGH_SKILL].population_millions
                 + 0.5 * s.cohorts[CohortId.CAPITALISTS].population_millions
             ) / d_work
-            deaths_6 = s.monthly_retiree_deaths_thousands / 1000.0
             n6_surviving = max(1.0, c6.population_millions - flow_345_to_6)
 
             # Annual CPI revaluation in December uses lagged inflation, as
@@ -2946,8 +2938,6 @@ class HardLayerEngine:
         )
 
         if bank.total_private_loans_bn > 0.0:
-            hh_weight = bank.household_loans_bn / bank.total_private_loans_bn
-            corp_weight = 1.0 - hh_weight
             weighted_hh_rate = (
                 sum(c.avg_mortgage_rate_annual * c.debt_stock_bn for c in s.cohorts.values())
                 / max(1.0, s.total_household_debt_bn)
@@ -3057,7 +3047,6 @@ class HardLayerEngine:
         total_pop = float(sum(pops))
         total_income = float(sum(p * m for p, m in zip(pops, means)))
         pop_shares = [p / total_pop for p in pops]
-        income_shares = [p * m / max(1e-9, total_income) for p, m in zip(pops, means)]
 
         grid_n = 800
         lorenz_prev = 0.0
@@ -3101,7 +3090,6 @@ class HardLayerEngine:
         top_1 = 1.0 - lorenz_values[int(0.99 * grid_n)]
         palma = top_10 / max(0.05, bottom_40)
 
-        c2 = s.cohorts[CohortId.YOUTH_PRECARIAT]
         c3 = s.cohorts[CohortId.PRIME_WORKING]
         mortgage_stress = float(
             sum(

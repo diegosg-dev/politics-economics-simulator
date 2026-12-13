@@ -17,7 +17,7 @@ The nominal cash conversion remains exclusively in the hard layer.
 from __future__ import annotations
 
 from statistics import fmean
-from typing import Dict, Iterable, Optional
+from typing import Dict, Iterable, List, Optional
 
 import numpy as np
 
@@ -586,6 +586,15 @@ class AutomaticBudgetEngine:
             forecast_debt_gdp=forecast_debt / nominal_gdp,
             forecast_debt_bn=forecast_debt,
         )
+
+    @staticmethod
+    def force_prorogation(state: MacroState) -> None:
+        """Executive choice to roll over the previous budget instead of a new PGE."""
+        state.budget.prorogued = True
+        state.budget.phase = "PROROGUED"
+        state.budget.years_prorogued += 1
+        state.fiscal.budget_prorogued = True
+        state.budget.last_outcome = "Executive forced prorogation; previous baseline locked"
 
     @staticmethod
     def is_policy_locked(state: MacroState) -> bool:

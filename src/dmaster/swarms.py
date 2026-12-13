@@ -8,7 +8,7 @@ Enforces Symmetric Dialectical Activation:
 """
 
 from __future__ import annotations
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 from src.hard_layer.clamped_bridge import (
@@ -154,7 +154,6 @@ class DialecticalSwarmEngine:
         """Evaluates bond market and fiscal watchdog reactions."""
         eval_res = SwarmEvaluation()
         deficit = macro.annualized_deficit_to_gdp
-        spread = macro.fiscal.sovereign_spread_bps
         credibility = macro.expectations.institutional_credibility
 
         if deficit > 0.040 and credibility < 0.65:
@@ -194,7 +193,7 @@ class GatingRouter:
         macro: MacroState,
         politics: PoliticalState,
         policy_id: str,
-        context: Optional[Dict[str, any]] = None,
+        context: Optional[Dict[str, Any]] = None,
     ) -> SwarmEvaluation:
         ctx = context or {}
         if domain == "housing":

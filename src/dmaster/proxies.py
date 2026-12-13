@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from src.dmaster.llm_client import CLIENT
 from src.hard_layer.state import MacroState
-from src.soft_layer.state import Correspondence, NewsStory, PoliticalState, StakeholderState
+from src.soft_layer.state import PoliticalState
 
 
 class StakeholderInboxItem(BaseModel):

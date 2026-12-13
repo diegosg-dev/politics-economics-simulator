@@ -9,13 +9,35 @@ Scenarios:
 """
 
 from __future__ import annotations
-from typing import Dict, Any
 
-from src.hard_layer import CohortId, SectorId
+from typing import Dict
+
+from src.hard_layer import BUDGET_SPENDING_KEYS, CohortId
 from src.game.campaign import Campaign
+
+SCENARIOS: Dict[str, Dict[str, str]] = {
+    "baseline_consensus": {
+        "title": "The Fragile Majority",
+        "summary": "Balanced start: a 170-seat coalition that needs one more partner for every vote.",
+    },
+    "stagflation_energy_shock": {
+        "title": "The Autumn Energy Shock",
+        "summary": "Oil at $118, 5.8% inflation, the ECB hiking and the industrial unions restless.",
+    },
+    "sovereign_spread_crisis": {
+        "title": "On the Brink of the Troika",
+        "summary": "Debt at 116% of GDP, a legacy energy-subsidy hole, a prorogued budget and spreads at 440 bp.",
+    },
+    "fragmented_cortes": {
+        "title": "The Minority Parliament",
+        "summary": "Only 118 government seats and low cohesion: every bill is a negotiation.",
+    },
+}
 
 
 def apply_scenario(campaign: Campaign, scenario_id: str) -> None:
+    if scenario_id not in SCENARIOS:
+        raise ValueError(f"Unknown scenario '{scenario_id}'. Choose one of: {', '.join(SCENARIOS)}.")
     hard = campaign.hard
     politics = campaign.politics
     st = hard.state
@@ -41,13 +63,25 @@ def apply_scenario(campaign: Campaign, scenario_id: str) -> None:
         )
 
     elif scenario_id == "sovereign_spread_crisis":
-        st.fiscal.sovereign_debt_bn = 1680.0
-        st.fiscal.sovereign_spread_bps = 440.0
-        st.fiscal.treasury_cash_account_bn = 26.5
+        f = st.fiscal
+        f.sovereign_debt_bn = 1680.0
+        f.sovereign_debt_long_bonos_bn = f.sovereign_debt_bn - f.sovereign_debt_short_letras_bn
+        f.sovereign_spread_bps = 440.0
+        f.treasury_cash_account_bn = 26.5
+        # A legacy energy shield nobody had the votes to unwind: a real
+        # structural hole (~3% of GDP), so the crisis does not defuse itself.
+        f.spend_energy_subsidies_bn = 3.6
         st.expectations.institutional_credibility = 0.38
+        st.expectations.expected_deficit_gdp_12m = 0.065
         st.budget.prorogued = True
         st.budget.phase = "PROROGUED"
         st.budget.years_prorogued = 1
+        f.budget_prorogued = True
+        # The prorogued baseline is the one in force today, subsidies included.
+        spending = {key: float(getattr(f, key)) for key in BUDGET_SPENDING_KEYS}
+        st.budget.baseline_spending_real_bn = dict(spending)
+        st.budget.approved_spending_real_bn = dict(spending)
+        st.budget.last_indexed_spending_real_bn = dict(spending)
         pol.stakeholders["brussels"].ideological_satisfaction = -45.0
         pol.stakeholders["technocrat_baron"].ideological_satisfaction = -35.0
         pol.government_approval = 35.0

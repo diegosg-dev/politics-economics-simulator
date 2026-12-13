@@ -755,6 +755,36 @@
     }
     .player-notice.visible { opacity: 1; transform: translateY(0); }
     .player-notice.error { color: #fee2e2; background: #35191f; border-color: var(--danger); }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(3, 7, 14, 0.72); }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: min(720px, 100%); max-height: calc(100vh - 36px); display: flex; flex-direction: column; background: var(--bg-panel); border: 1px solid #354765; border-radius: 8px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+    .modal-head h3 { color: #f8fafc; font-size: 15px; }
+    .modal-head p { color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+    .modal-body { padding: 12px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .modal-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); }
+    .modal textarea, .modal input[type="text"] { width: 100%; padding: 7px 8px; color: var(--text-main); background: #0e1520; border: 1px solid var(--border); border-radius: 5px; font: inherit; font-size: 12px; }
+    .modal textarea { min-height: 90px; resize: vertical; }
+    .modal label.field { display: flex; flex-direction: column; gap: 4px; color: var(--text-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .chat-log { display: flex; flex-direction: column; gap: 8px; min-height: 180px; max-height: 46vh; overflow-y: auto; padding: 4px 2px; }
+    .chat-msg { max-width: 86%; padding: 8px 10px; border-radius: 7px; font-size: 12px; white-space: pre-wrap; }
+    .chat-msg.player { align-self: flex-end; background: #1d3557; border: 1px solid #2f4f7f; }
+    .chat-msg.stakeholder { align-self: flex-start; background: #1a2333; border: 1px solid var(--border); }
+    .chat-meta { margin-top: 5px; color: var(--text-muted); font-size: 10px; }
+    .chat-meta .pos { color: var(--positive); } .chat-meta .neg { color: var(--danger); }
+    .analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .analysis-box { padding: 8px 9px; background: #101927; border: 1px solid var(--border); border-radius: 5px; font-size: 11px; }
+    .analysis-box h4 { color: var(--text-muted); font-size: 9.5px; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.04em; }
+    .game-over-banner { display: none; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--warning); border-radius: 7px; background: rgba(251, 191, 36, 0.08); color: #fde68a; font-size: 12px; }
+    .game-over-banner.visible { display: block; }
+    .game-over-banner strong { display: block; color: #fef3c7; font-size: 14px; margin-bottom: 3px; }
+    .commitment-list { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: #c4b5fd; }
+    .amend-row { display: flex; gap: 6px; margin-top: 8px; }
+    .amend-row input { flex: 1; min-width: 0; padding: 5px 7px; color: var(--text-main); background: #0e1520; border: 1px solid var(--border); border-radius: 5px; font-size: 11px; }
+    .budget-whip { margin-bottom: 10px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 6px; background: #101927; font-size: 11.5px; }
+    .budget-whip .bar { position: relative; height: 8px; margin-top: 6px; background: #1f2a3c; border-radius: 4px; overflow: hidden; }
+    .budget-whip .bar span { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+    .budget-whip .bar i { position: absolute; top: -2px; bottom: -2px; left: 50.3%; width: 2px; background: #f8fafc; }
     @media (max-width: 1280px) {
       .workspace { grid-template-columns: 360px 1fr; }
       .political-kpis { grid-template-columns: repeat(3, minmax(120px, 1fr)); }
@@ -799,22 +829,27 @@
 
     <div class="tick-controls">
       <a href="/explorer" class="badge" style="text-decoration:none;">Data Explorer</a>
-      <button class="primary" onclick="stepMonths(1)">+1 Month Tick</button>
-      <button onclick="stepMonths(3)">+3M (1Q)</button>
-      <button onclick="stepMonths(6)">+6M</button>
-      <button onclick="stepMonths(12)">+12M (1Y)</button>
-      <button onclick="stepMonths(48)">+48M (Term)</button>
+      <button class="primary step-btn" onclick="stepMonths(1)">+1 Month Tick</button>
+      <button class="step-btn" onclick="stepMonths(3)">+3M (1Q)</button>
+      <button class="step-btn" onclick="stepMonths(6)">+6M</button>
+      <button class="step-btn" onclick="stepMonths(12)">+12M (1Y)</button>
+      <button class="step-btn" onclick="stepMonths(48)">+48M (Term)</button>
       <span style="color: var(--border); margin: 0 2px;">|</span>
       <button class="sm-btn" onclick="expandAllSections(true)">Expand All Panels</button>
       <button class="sm-btn" onclick="expandAllSections(false)">Collapse All</button>
       <span style="color: var(--border); margin: 0 2px;">|</span>
+      <select id="bookmark-select" aria-label="Saved bookmarks" style="max-width:130px;"><option value="">Bookmarks…</option></select>
+      <button class="sm-btn" onclick="saveBookmark()" title="Save the whole campaign at this month">Save</button>
+      <button class="sm-btn" onclick="restoreBookmark()" title="Rewind to the selected bookmark">Restore</button>
+      <span style="color: var(--border); margin: 0 2px;">|</span>
+      <select id="scenario-select" aria-label="Starting scenario" style="max-width:190px;"></select>
       <label style="font-size: 11px; color: var(--text-muted);">Seed:</label>
       <input type="number" id="seed-input" value="42" style="width: 56px;" />
       <label style="display:flex; align-items:center; gap:4px; font-size:11px; color:var(--text-muted); cursor:pointer;">
         <input type="checkbox" id="stochastic-toggle" checked onchange="applyLevers()" />
         Shocks
       </label>
-      <button class="danger-btn sm-btn" onclick="resetSim()">Reset</button>
+      <button class="danger-btn sm-btn" onclick="resetSim()" title="Start a new campaign with the selected scenario and seed">New Campaign</button>
     </div>
   </header>
 
@@ -984,6 +1019,8 @@
             <span id="executive-election-label">Election calendar synchronizing…</span>
           </div>
         </div>
+
+        <div class="game-over-banner" id="game-over-banner" role="alert"></div>
 
         <div class="political-kpis" aria-label="Political key performance indicators">
           <div class="political-kpi" id="pol-kpi-capital-card">
@@ -1388,15 +1425,12 @@
             </div>
           </div>
 
+          <div class="budget-whip" id="budget-vote-preview">No PGE on the order paper. The government drafts next year's budget in October; Congress votes it in December.</div>
           <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
             <button class="primary sm-btn" id="budget-btn-propose" onclick="budgetAction('propose')">Draft / Refresh PGE</button>
             <button class="sm-btn" id="budget-btn-submit" onclick="budgetAction('submit')">Table in Parliament</button>
-            <button class="sm-btn" id="budget-btn-approve" onclick="budgetAction('approve')">Approve</button>
-            <button class="danger-btn sm-btn" id="budget-btn-reject" onclick="budgetAction('reject')">Reject</button>
-            <label style="display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text-muted); margin-left:8px;">
-              <input type="checkbox" id="budget-auto-toggle" checked onchange="budgetAction('set_auto_approve')" />
-              Automatic December approval
-            </label>
+            <button class="sm-btn" id="budget-btn-whip" onclick="budgetAction('whip')" title="Spend 8 political capital to whip the December vote">Whip PGE Vote</button>
+            <button class="danger-btn sm-btn" id="budget-btn-withdraw" onclick="budgetAction('withdraw')" title="Pull the PGE: January brings constitutional prorogation">Withdraw PGE</button>
             <label style="display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text-muted);">
               <input type="checkbox" id="budget-enabled-toggle" checked onchange="budgetAction('set_enabled')" />
               Automatic rules enabled
@@ -1521,6 +1555,46 @@
   </div>
 
   <div class="player-notice" id="player-notice" role="status" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="chat-modal" role="dialog" aria-modal="true" aria-labelledby="chat-title" onclick="if (event.target === this) closeModal('chat-modal')">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3 id="chat-title">Private conversation</h3><p id="chat-subtitle"></p></div>
+        <button class="sm-btn" onclick="closeModal('chat-modal')" aria-label="Close conversation">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="chat-log" id="chat-log"></div>
+        <p style="color:var(--text-muted);font-size:10.5px;">Make concrete offers (transfers, wages, taxes, pensions…). Concrete promises are recorded and checked against the data when they fall due. Repeating yourself in the same month carries less weight.</p>
+      </div>
+      <div class="modal-foot">
+        <input type="text" id="chat-input" placeholder="Speak as the Prime Minister…" style="flex:1;min-width:200px;" onkeydown="if (event.key === 'Enter') sendChat()" />
+        <button class="primary sm-btn" id="chat-send" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="bill-modal" role="dialog" aria-modal="true" aria-labelledby="bill-modal-title" onclick="if (event.target === this) closeModal('bill-modal')">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h3 id="bill-modal-title">Draft a law</h3><p>The legislative drafting desk maps your text to bounded economic effects and predicts how each bloc reacts.</p></div>
+        <button class="sm-btn" onclick="closeModal('bill-modal')" aria-label="Close drafting desk">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">Title<input type="text" id="bill-title" placeholder="Ley de Vivienda Joven y Alquiler" maxlength="120" oninput="invalidateBillAnalysis()" /></label>
+        <label class="field">Text and clauses<textarea id="bill-text" placeholder="Describe the measure: targets, subsidies, regulations, who pays and when." oninput="invalidateBillAnalysis()"></textarea></label>
+        <div style="display:flex;gap:14px;font-size:12px;">
+          <label><input type="radio" name="bill-route" value="ordinary" checked onchange="invalidateBillAnalysis()" /> Ordinary bill (vote in 3 months)</label>
+          <label><input type="radio" name="bill-route" value="decree" onchange="invalidateBillAnalysis()" /> Decree-law (immediate, Congress validates next month)</label>
+        </div>
+        <div id="bill-analysis"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="sm-btn" id="bill-analyze-btn" onclick="analyzeDraftBill()">Analyse</button>
+        <button class="primary sm-btn" id="bill-introduce-btn" onclick="introduceDraftBill()" disabled>Introduce</button>
+        <span id="bill-modal-status" style="color:var(--text-muted);font-size:11px;"></span>
+      </div>
+    </div>
+  </div>
 
   <script>
     const SPENDING_LEVERS = [
@@ -1786,9 +1860,49 @@
     }
 
     function politicalTone(value) {
-      const n = autoPercent(value);
+      // Political KPIs are already on a 0-100 scale.
+      const n = asNumber(value);
       return n >= 60 ? "tone-good" : (n >= 35 ? "tone-warn" : "tone-bad");
     }
+
+    // Trust and satisfaction run from -100 to +100; meters show them on 0-100.
+    function relationMeter(value) {
+      return Math.max(0, Math.min(100, (asNumber(value) + 100) / 2));
+    }
+
+    function signed(value, digits = 0) {
+      const n = asNumber(value);
+      return `${n > 0 ? "+" : ""}${n.toFixed(digits)}`;
+    }
+
+    function applyPayload(data) {
+      if (!data || !data.current) return;
+      syncControlsFromState(data);
+      renderDashboard(data);
+    }
+
+    async function postJson(endpoint, body) {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}),
+      });
+      let data = null;
+      try { data = await res.json(); } catch (_) { data = null; }
+      return { ok: res.ok, status: res.status, data };
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") ["chat-modal", "bill-modal"].forEach(closeModal);
+    });
 
     function humanizeKey(value) {
       return String(value || "").replace(/_/g, " ").replace(/\b\w/g, ch => ch.toUpperCase());
@@ -1891,8 +2005,9 @@
         item => String(item.stakeholder_id) === String(stakeholderId)
       );
       if (person) {
+        // Policy-tied commitments are judged against the data, not honoured by fiat.
         return (person.memory || []).some(entry =>
-          String(entry.kind || "").toUpperCase() === "PROMISE" && !entry.resolved
+          String(entry.kind || "").toUpperCase() === "PROMISE" && !entry.resolved && !entry.verifiable_key
         );
       }
       return (politics.correspondence || []).some(item =>
@@ -1913,9 +2028,16 @@
       const preview = bill && (politics.vote_previews || {})[bill.bill_id];
       document.getElementById("vote-selected-label").textContent = bill ? bill.title : "Select a bill";
       if (!bill || !preview) {
-        container.innerHTML = '<div class="empty-state">Introduce an ordinary bill to see its live whip count.</div>';
+        container.innerHTML = '<div class="empty-state">Table a bill or issue a decree-law to see its live whip count.</div>';
         return;
       }
+      const isDecree = bill.route === "decree";
+      const maxAmendments = asNumber(latestPayload?.max_amendments, 3);
+      const amendments = bill.amendments || [];
+      const amendBlock = isDecree ? `<div style="color:var(--text-muted);font-size:10px;margin-top:8px;">Decree-laws cannot be amended: Congress validates or repeals them as issued (month ${asNumber(bill.vote_month)}).</div>` : `
+        <div style="margin-top:10px;font-size:10.5px;color:var(--text-muted);">Committee amendments (${amendments.length}/${maxAmendments}) · each costs 2 capital and nudges every bloc toward yes.</div>
+        ${amendments.map(a => `<div style="font-size:10.5px;color:#cbd5e1;">• ${escapeHtml(a)}</div>`).join("")}
+        ${amendments.length < maxAmendments ? `<div class="amend-row"><input type="text" id="amend-input" maxlength="300" placeholder="e.g. Exempt small landlords; add a 2-year sunset clause" /><button class="sm-btn" onclick="amendSelectedBill()">Adopt Amendment</button></div>` : ""}`;
 
       const blocs = Object.values(politics.blocs || {});
       const seats = [];
@@ -1958,14 +2080,14 @@
           <div class="vote-total"><strong class="pos">${Math.round(asNumber(preview.ayes))}</strong><span>Ayes</span></div>
           <div class="vote-total"><strong class="neg">${Math.round(asNumber(preview.nays))}</strong><span>Nays</span></div>
           <div class="vote-total"><strong class="warn">${Math.round(asNumber(preview.abstentions))}</strong><span>Abstentions</span></div>
-          <div class="vote-outcome ${passes ? "pos" : "neg"}">${passes ? "MAJORITY SECURED" : "SHORT OF MAJORITY"}<br><span style="color:var(--text-muted);font-weight:400;">176 ayes needed</span></div>
+          <div class="vote-outcome ${passes ? "pos" : "neg"}">${passes ? "MAJORITY SECURED" : "SHORT OF MAJORITY"}<br><span style="color:var(--text-muted);font-weight:400;">176 ayes needed · ${isDecree ? "convalidation" : "vote"} M${asNumber(bill.vote_month)}</span></div>
         </div>
         <svg class="seat-chart" viewBox="0 0 760 226" role="img" aria-label="350-seat live vote visualization">${circles}</svg>
         <div class="seat-legend">${legend}</div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
           <button class="sm-btn" onclick="whipSelectedBill()" ${bill.whip_used ? "disabled" : ""}>${bill.whip_used ? "Whip Already Deployed" : "Deploy Party Whip"}</button>
-          <span style="color:var(--text-muted);font-size:10px;">Whipping can improve discipline, but may damage trust.</span>
-        </div>`;
+          <span style="color:var(--text-muted);font-size:10px;">Whipping costs 8 capital and some cohesion; it lifts every bloc's support for this vote.</span>
+        </div>${amendBlock}`;
     }
 
     function renderParliament(politics) {
@@ -2008,7 +2130,7 @@
       document.getElementById("active-bill-list").innerHTML = politicalViewCache.bills.length ? politicalViewCache.bills.map((bill, index) => `
         <button class="active-bill ${bill.bill_id === selectedBillId ? "selected" : ""}" onclick="selectBill(${index})">
           <span class="active-bill-title">${escapeHtml(bill.title)}</span>
-          <span class="active-bill-meta"><span>${escapeHtml(humanizeKey(bill.route))} · M${asNumber(bill.introduced_month)}</span><span class="${String(bill.status).includes("REJECT") ? "neg" : (String(bill.status).includes("ENACT") || String(bill.status).includes("PASS") ? "pos" : "warn")}">${escapeHtml(humanizeKey(bill.status))}${bill.vote_month != null ? ` · vote M${bill.vote_month}` : ""}</span></span>
+          <span class="active-bill-meta"><span>${escapeHtml(humanizeKey(bill.route))} · M${asNumber(bill.introduced_month)}</span><span class="${/REJECT|ANNUL|DEROGAT/.test(String(bill.status)) ? "neg" : (String(bill.status).includes("ENACT") ? (bill.route === "decree" && bill.convalidated == null ? "warn" : "pos") : "warn")}">${escapeHtml(humanizeKey(bill.status))}${bill.route === "decree" && bill.convalidated == null && String(bill.status) === "ENACTED" ? ` · validation M${bill.vote_month}` : (String(bill.status) === "IN_PARLIAMENT" ? ` · vote M${bill.vote_month}` : "")}</span></span>
         </button>`).join("") : '<div class="empty-state">No legislation introduced. Choose a route from the catalogue above.</div>';
       renderVoteVisualization(politics, politicalViewCache.bills.find(bill => bill.bill_id === selectedBillId));
 
@@ -2028,26 +2150,34 @@
       const blocNames = {};
       Object.values(politics.blocs || {}).forEach(bloc => { blocNames[bloc.bloc_id] = bloc.short_name || bloc.name; });
       document.getElementById("stakeholder-grid").innerHTML = politicalViewCache.stakeholders.length ? politicalViewCache.stakeholders.map((person, index) => {
-        const trust = autoPercent(person.trust_score);
-        const satisfaction = autoPercent(person.ideological_satisfaction);
+        const trust = relationMeter(person.trust_score);
+        const satisfaction = relationMeter(person.ideological_satisfaction);
         const openPromise = hasOpenPromise(politics, person.stakeholder_id);
         const memory = (person.memory || []).slice(-1)[0];
+        const commitments = (person.memory || []).filter(entry => entry.kind === "PROMISE" && !entry.resolved && entry.verifiable_key);
+        const factions = (latestPayload.cabinet_factions || []).filter(f => f !== person.faction);
+        const reshuffle = person.is_minister ? `<div class="meeting-controls" style="margin-top:6px;">
+            <select id="reshuffle-faction-${index}" aria-label="New faction for the ${escapeHtml(person.ministry_portfolio)} ministry">${factions.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join("")}</select>
+            <button class="sm-btn" onclick="reshuffleMinister(${index})" title="Crisis de Gobierno: 10 political capital">Reshuffle ${escapeHtml(humanizeKey(person.ministry_portfolio))}</button>
+          </div>` : "";
         return `<article class="stakeholder-card">
           <div class="stakeholder-head">
             <div><h4>${escapeHtml(person.name)}</h4><div class="stakeholder-role">${escapeHtml(person.role)} · ${escapeHtml(person.faction)}</div></div>
             <span class="stakeholder-leverage" title="Leverage weight">◆ ${asNumber(person.leverage_weight).toFixed(1)}</span>
           </div>
-          <div class="meter-row"><span>Trust</span><div class="meter"><span style="--meter-value:${Math.max(0, Math.min(100, trust))}%;--meter-color:${trust < 35 ? "var(--danger)" : (trust < 60 ? "var(--warning)" : "var(--positive)")}"></span></div><span>${trust.toFixed(0)}</span></div>
-          <div class="meter-row"><span>Satisfaction</span><div class="meter"><span style="--meter-value:${Math.max(0, Math.min(100, satisfaction))}%;--meter-color:${satisfaction < 35 ? "var(--danger)" : "var(--accent)"}"></span></div><span>${satisfaction.toFixed(0)}</span></div>
+          <div class="meter-row" title="Trust runs from -100 to +100"><span>Trust</span><div class="meter"><span style="--meter-value:${trust}%;--meter-color:${trust < 40 ? "var(--danger)" : (trust < 58 ? "var(--warning)" : "var(--positive)")}"></span></div><span>${signed(person.trust_score)}</span></div>
+          <div class="meter-row" title="Satisfaction runs from -100 to +100"><span>Satisfaction</span><div class="meter"><span style="--meter-value:${satisfaction}%;--meter-color:${satisfaction < 40 ? "var(--danger)" : "var(--accent)"}"></span></div><span>${signed(person.ideological_satisfaction)}</span></div>
           <div class="red-lines">Red lines: ${escapeHtml((person.red_lines || []).join(" · ") || "None declared")}</div>
           <div style="color:var(--text-muted);font-size:9.5px;">Linked bloc: ${escapeHtml(blocNames[person.linked_bloc] || person.linked_bloc || "Independent")} · Last contact: ${person.last_contacted_month == null ? "Never" : `M${person.last_contacted_month}`}</div>
-          <div class="stakeholder-memory">${memory ? `“${escapeHtml(memory)}”` : "No recent meeting memory."}</div>
+          <div class="stakeholder-memory">${memory ? `M${asNumber(memory.month)} · ${escapeHtml(humanizeKey(memory.kind))}: “${escapeHtml(memory.text)}”` : "No recent meeting memory."}</div>
+          ${commitments.length ? `<div class="commitment-list">${commitments.map(c => `<div>📌 ${escapeHtml(c.text)} · due M${asNumber(c.due_month)}</div>`).join("")}</div>` : ""}
           <div class="meeting-controls">
             <select id="meeting-approach-${index}" aria-label="Meeting approach for ${escapeHtml(person.name)}"><option value="listen">Listen</option><option value="conciliate">Conciliate</option><option value="pressure">Pressure</option></select>
             <button class="sm-btn" onclick="meetStakeholder(${index})">Hold Meeting</button>
             <button class="sm-btn" style="background:#4f46e5;color:#fff;" onclick="chatWithStakeholder(${index})">💬 Speak</button>
           </div>
-          ${openPromise ? `<button class="sm-btn promise-btn" onclick="promiseStakeholder(${index})">Honour Open Promise</button>` : ""}
+          ${reshuffle}
+          ${openPromise ? `<button class="sm-btn promise-btn" onclick="promiseStakeholder(${index})">Honour Open Assurance (3 capital)</button>` : ""}
         </article>`;
       }).join("") : '<div class="empty-state">No stakeholder contacts available.</div>';
 
@@ -2237,51 +2367,243 @@
       if (person) politicsRequest("/api/politics/promise", { stakeholder_id: person.stakeholder_id }, `Promise recorded with ${person.name}.`);
     }
 
-    async function chatWithStakeholder(index) {
+    const chatHistories = {};
+    let chatStakeholderId = null;
+
+    function chatWithStakeholder(index) {
       const person = politicalViewCache.stakeholders[index];
       if (!person) return;
-      const msg = prompt(`Speak directly to ${person.name} (${person.role}):\nState your position or proposal:`);
-      if (!msg || !msg.trim()) return;
+      chatStakeholderId = person.stakeholder_id;
+      chatHistories[chatStakeholderId] = chatHistories[chatStakeholderId] || [];
+      document.getElementById("chat-title").textContent = person.name;
+      document.getElementById("chat-subtitle").textContent = `${person.role} · ${person.faction} · red lines: ${(person.red_lines || []).join(" · ") || "none declared"}`;
+      renderChatLog();
+      openModal("chat-modal");
+      document.getElementById("chat-input").focus();
+    }
 
+    function renderChatLog() {
+      const log = document.getElementById("chat-log");
+      const history = chatHistories[chatStakeholderId] || [];
+      log.innerHTML = history.length ? history.map(entry => {
+        const meta = entry.meta ? `<div class="chat-meta">${entry.meta}</div>` : "";
+        return `<div class="chat-msg ${entry.role === "player" ? "player" : "stakeholder"}">${escapeHtml(entry.content)}${meta}</div>`;
+      }).join("") : '<div class="empty-state">Open the conversation. What you say here stays in their memory.</div>';
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function sendChat() {
+      const input = document.getElementById("chat-input");
+      const message = input.value.trim();
+      if (!message || !chatStakeholderId) return;
+      const stakeholderId = chatStakeholderId;
+      const history = chatHistories[stakeholderId];
+      const before = (latestPayload?.politics?.stakeholders || {})[stakeholderId] || {};
+      const button = document.getElementById("chat-send");
+      button.disabled = true;
+      input.value = "";
+      history.push({ role: "player", content: message });
+      renderChatLog();
       try {
-        const res = await fetch("/api/dmaster/meeting/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ stakeholder_id: person.stakeholder_id, message: msg.trim(), history: [] }),
+        const { ok, data } = await postJson("/api/dmaster/meeting/chat", {
+          stakeholder_id: stakeholderId,
+          message,
+          history: history.slice(0, -1).map(({ role, content }) => ({ role, content })),
         });
-        const data = await res.json();
-        alert(`${person.name} responds:\n\n"${data.reply}"\n\nTrust: ${data.trust_score.toFixed(0)}/100 | Satisfaction: ${data.ideological_satisfaction.toFixed(0)}/100${data.extracted_commitment ? '\nCommitment noted: ' + data.extracted_commitment : ''}`);
-        if (data.full_state) {
-          applyState(data.full_state);
+        if (!ok) {
+          history.pop();
+          renderChatLog();
+          showPlayerNotice(apiErrorMessage(data, "The conversation could not take place."), true);
+          return;
         }
+        const trustDelta = asNumber(data.trust_score) - asNumber(before.trust_score);
+        const satDelta = asNumber(data.ideological_satisfaction) - asNumber(before.ideological_satisfaction);
+        const tone = n => `<span class="${n >= 0 ? "pos" : "neg"}">${signed(n, 1)}</span>`;
+        let meta = `Trust ${asNumber(data.trust_score).toFixed(0)} (${tone(trustDelta)}) · Satisfaction ${asNumber(data.ideological_satisfaction).toFixed(0)} (${tone(satDelta)})`;
+        if (data.extracted_commitment) meta += `<br>📌 Commitment recorded: ${escapeHtml(data.extracted_commitment)}`;
+        if (data.leak_triggered) meta += `<br>⚠️ The exchange leaked to the press.`;
+        history.push({ role: "stakeholder", content: data.reply, meta });
+        renderChatLog();
+        if (data.full_state) applyPayload(data.full_state);
       } catch (err) {
-        alert("Conversation failed: " + err.message);
+        history.pop();
+        renderChatLog();
+        showPlayerNotice(`Conversation failed: ${err.message || "network error"}`, true);
+      } finally {
+        button.disabled = false;
+        input.focus();
       }
     }
 
-    async function draftCustomBill() {
-      const title = prompt("Enter Custom Bill Title (e.g. Ley de Vivienda Joven y Alquiler):");
-      if (!title || !title.trim()) return;
-      const text = prompt("Enter Bill Text or Clauses:\n(Describe the policy, targets, subsidies, or regulations in natural language)");
-      if (!text || !text.trim()) return;
-      const isDecree = confirm("Issue as an Emergency Decree (Real Decreto-Ley)?\nOK for Decree (immediate effect), Cancel for Ordinary Bill (3 months).");
+    // ------------------------------------------------------------ drafting desk
+    let billAnalysisFresh = false;
 
+    function draftCustomBill() {
+      document.getElementById("bill-analysis").innerHTML = "";
+      document.getElementById("bill-modal-status").textContent = "Analyse the draft to see its effects, cost and whip count.";
+      invalidateBillAnalysis();
+      openModal("bill-modal");
+      document.getElementById("bill-title").focus();
+    }
+
+    function draftRoute() {
+      return (document.querySelector('input[name="bill-route"]:checked') || {}).value || "ordinary";
+    }
+
+    function invalidateBillAnalysis() {
+      billAnalysisFresh = false;
+      document.getElementById("bill-introduce-btn").disabled = true;
+    }
+
+    async function analyzeDraftBill() {
+      const title = document.getElementById("bill-title").value.trim();
+      const text = document.getElementById("bill-text").value.trim();
+      const status = document.getElementById("bill-modal-status");
+      if (!title || !text) {
+        status.textContent = "Give the bill a title and some text first.";
+        return;
+      }
+      const button = document.getElementById("bill-analyze-btn");
+      button.disabled = true;
+      status.textContent = "The drafting desk is reading your text…";
       try {
-        const res = await fetch("/api/dmaster/bill/introduce", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: title.trim(), text: text.trim(), route: isDecree ? "decree" : "ordinary" }),
-        });
-        if (!res.ok) {
-          const err = await res.json();
-          alert("Could not introduce bill: " + (err.detail || JSON.stringify(err)));
+        const { ok, data } = await postJson("/api/dmaster/bill/analyze", { title, text, route: draftRoute() });
+        if (!ok) {
+          status.textContent = apiErrorMessage(data, "The drafting desk could not analyse this text.");
           return;
         }
-        const data = await res.json();
-        alert(`Bill '${title}' successfully introduced into the legislative process!`);
-        applyState(data);
+        renderBillAnalysis(data);
+        billAnalysisFresh = true;
+        const capital = asNumber(latestPayload?.politics?.political_capital);
+        const affordable = asNumber(data.political_cost) <= capital;
+        const over = !!latestPayload?.politics?.campaign_over;
+        document.getElementById("bill-introduce-btn").disabled = !affordable || over;
+        document.getElementById("bill-introduce-btn").textContent = draftRoute() === "decree" ? "Issue Decree-Law" : "Table in Congress";
+        status.textContent = over ? "The term is over." : (affordable ? "Review the analysis, then introduce it." : `Not enough political capital (${capital.toFixed(0)} available).`);
       } catch (err) {
-        alert("Drafting failed: " + err.message);
+        status.textContent = `Analysis failed: ${err.message || "network error"}`;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function renderBillAnalysis(a) {
+      const blocs = latestPayload?.politics?.blocs || {};
+      const effects = (a.payloads || []).map(pl => `<div>${escapeHtml(humanizeKey(pl.target_variable))} · <strong>${escapeHtml(humanizeKey(pl.impact_tier))}</strong> · ${escapeHtml(humanizeKey(pl.lag_archetype))}</div>`).join("") || "No bridge effects.";
+      const alignment = Object.entries(a.bloc_alignment || {}).map(([bloc, v]) => {
+        const name = (blocs[bloc] || {}).short_name || humanizeKey(bloc);
+        const base = asNumber((blocs[bloc] || {}).support, 50);
+        return `<div>${escapeHtml(name)}: <span class="${asNumber(v) >= 0 ? "pos" : "neg"}">${signed(v)}</span> <span style="color:var(--text-muted)">(support ≈ ${Math.max(0, Math.min(100, base + asNumber(v))).toFixed(0)})</span></div>`;
+      }).join("");
+      const reactions = Object.entries(a.key_stakeholder_reactions || {}).map(([k, v]) => `<div>${escapeHtml(v)}</div>`).join("") || "—";
+      const risk = String(a.constitutional_challenge_risk || "LOW");
+      document.getElementById("bill-analysis").innerHTML = `
+        <div class="analysis-box"><h4>Summary</h4>${escapeHtml(a.summary || "")}</div>
+        <div class="analysis-grid">
+          <div class="analysis-box"><h4>Economic effects (Clamped Bridge)</h4>${effects}</div>
+          <div class="analysis-box"><h4>Bloc reaction</h4>${alignment}</div>
+          <div class="analysis-box"><h4>Cost & risk</h4>
+            <div>Political capital: <strong>${asNumber(a.political_cost).toFixed(1)}</strong></div>
+            <div>Controversy: ${percentLabel(a.controversy)}</div>
+            <div>Urgent necessity: ${a.is_urgent_necessity ? "argued" : "not argued"}</div>
+            <div>Constitutional risk as decree: <span class="${risk === "HIGH" ? "neg" : (risk === "MODERATE" ? "warn" : "pos")}">${escapeHtml(risk)}</span></div>
+          </div>
+          <div class="analysis-box"><h4>Reactions</h4>${reactions}</div>
+        </div>`;
+    }
+
+    async function introduceDraftBill() {
+      if (!billAnalysisFresh) return;
+      const title = document.getElementById("bill-title").value.trim();
+      const text = document.getElementById("bill-text").value.trim();
+      const route = draftRoute();
+      const data = await politicsRequest("/api/dmaster/bill/introduce", { title, text, route },
+        route === "decree" ? `${title}: decree-law issued.` : `${title}: bill tabled in Congress.`);
+      if (data) {
+        closeModal("bill-modal");
+        document.getElementById("bill-title").value = "";
+        document.getElementById("bill-text").value = "";
+        switchExecutiveTab("parliament");
+      }
+    }
+
+    function amendSelectedBill() {
+      const input = document.getElementById("amend-input");
+      const text = input ? input.value.trim() : "";
+      if (!selectedBillId || !text) {
+        showPlayerNotice("Write the amendment first.", true);
+        return;
+      }
+      politicsRequest("/api/politics/bill/amend", { bill_id: selectedBillId, amendment_text: text }, "Committee amendment adopted.");
+    }
+
+    function reshuffleMinister(index) {
+      const person = politicalViewCache.stakeholders[index];
+      const select = document.getElementById(`reshuffle-faction-${index}`);
+      if (!person || !select || !select.value) return;
+      if (!confirm(`Hand the ${person.ministry_portfolio} ministry to the ${select.value} wing? Costs 10 political capital and angers the outgoing faction.`)) return;
+      politicsRequest("/api/politics/cabinet/reshuffle", { portfolio: person.ministry_portfolio, new_minister_faction: select.value },
+        `Cabinet reshuffle: ${person.ministry_portfolio} goes to the ${select.value} wing.`);
+    }
+
+    async function saveBookmark() {
+      const month = asNumber(latestPayload?.current?.month_tick);
+      const name = prompt("Name this bookmark:", `Month ${month}`);
+      if (!name || !name.trim()) return;
+      const { ok, data } = await postJson("/api/campaign/bookmark", { name: name.trim() });
+      if (!ok) {
+        showPlayerNotice(apiErrorMessage(data, "Bookmark could not be saved."), true);
+        return;
+      }
+      showPlayerNotice(data.message || "Bookmark saved.");
+      await fetchState();
+      document.getElementById("bookmark-select").value = name.trim();
+    }
+
+    async function restoreBookmark() {
+      const name = document.getElementById("bookmark-select").value;
+      if (!name) {
+        showPlayerNotice("Choose a bookmark to restore.", true);
+        return;
+      }
+      if (!confirm(`Rewind the campaign to '${name}'? Everything after it on this branch is discarded.`)) return;
+      const { ok, data } = await postJson("/api/campaign/restore", { name });
+      if (!ok) {
+        showPlayerNotice(apiErrorMessage(data, "Bookmark could not be restored."), true);
+        return;
+      }
+      applyPayload(data);
+      showPlayerNotice(`Restored '${name}'.`);
+    }
+
+    function renderCampaignControls(data) {
+      const scenarioSelect = document.getElementById("scenario-select");
+      if (!scenarioSelect.options.length && Array.isArray(data.scenarios)) {
+        scenarioSelect.innerHTML = data.scenarios.map(sc => `<option value="${escapeHtml(sc.id)}" title="${escapeHtml(sc.summary)}">${escapeHtml(sc.title)}</option>`).join("");
+      }
+      if (data.scenario && document.activeElement !== scenarioSelect) scenarioSelect.value = data.scenario;
+      const bookmarkSelect = document.getElementById("bookmark-select");
+      const previous = bookmarkSelect.value;
+      bookmarkSelect.innerHTML = '<option value="">Bookmarks…</option>' + (data.bookmarks || []).map(b => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)} (M${asNumber(b.month)})</option>`).join("");
+      if ((data.bookmarks || []).some(b => b.name === previous)) bookmarkSelect.value = previous;
+
+      const politics = data.politics || {};
+      const over = !!politics.campaign_over;
+      document.querySelectorAll(".step-btn").forEach(btn => { btn.disabled = over; });
+      const banner = document.getElementById("game-over-banner");
+      if (over) {
+        const legacy = politics.legacy || {};
+        const score = legacy.historical_legacy != null ? ` Historical legacy score: ${asNumber(legacy.historical_legacy).toFixed(0)}/100.` : "";
+        const title = politics.campaign_status === "OUSTED_BY_CENSURE"
+          ? "Your government has fallen."
+          : `The term is over: ${humanizeKey(politics.election?.outcome || "election held")}.`;
+        const detail = politics.campaign_status === "OUSTED_BY_CENSURE"
+          ? "Congress passed a constructive motion of no confidence."
+          : `Your coalition holds ${asNumber(politics.election?.government_coalition_seats)} of 350 seats.`;
+        banner.innerHTML = `<strong>${escapeHtml(title)}</strong>${escapeHtml(detail + score)} See Press & Legacy for the full assessment, restore a bookmark to try a different path, or start a new campaign.`;
+        banner.classList.add("visible");
+      } else {
+        banner.classList.remove("visible");
       }
     }
 
@@ -2352,6 +2674,7 @@
 
     function renderDashboard(data) {
       latestPayload = data;
+      renderCampaignControls(data);
       const cur = data.current;
       const f = cur.fiscal;
       const exo = cur.exogenous;
@@ -2553,13 +2876,25 @@
         `${((bp.forecast_debt_gdp || 0) * 100).toFixed(1)}%`;
       document.getElementById("budget-forecast-months").textContent =
         `${bp.months_elapsed || 0} months elapsed · ${bp.months_remaining || 12} remaining`;
-      document.getElementById("budget-auto-toggle").checked = !!b.auto_approve;
       document.getElementById("budget-enabled-toggle").checked = !!b.enabled;
       const propOpen = prop && (prop.status === "DRAFT" || prop.status === "SUBMITTED");
-      document.getElementById("budget-btn-propose").disabled = bpPhase === "TROIKA";
-      document.getElementById("budget-btn-submit").disabled = !propOpen;
-      document.getElementById("budget-btn-approve").disabled = !propOpen;
-      document.getElementById("budget-btn-reject").disabled = !propOpen;
+      const bvp = data.politics ? data.politics.budget_vote_preview : null;
+      const campaignOver = !!(data.politics && data.politics.campaign_over);
+      document.getElementById("budget-btn-propose").disabled = bpPhase === "TROIKA" || campaignOver;
+      document.getElementById("budget-btn-submit").disabled = !propOpen || prop.status === "SUBMITTED" || campaignOver;
+      document.getElementById("budget-btn-whip").disabled = !propOpen || !bvp || bvp.whip_used || campaignOver;
+      document.getElementById("budget-btn-whip").textContent = bvp && bvp.whip_used ? "PGE Whipped" : "Whip PGE Vote";
+      document.getElementById("budget-btn-withdraw").disabled = !propOpen || campaignOver;
+      const whipBox = document.getElementById("budget-vote-preview");
+      if (bvp) {
+        const blocs = (data.politics && data.politics.blocs) || {};
+        const byBloc = Object.entries(bvp.bloc_ayes || {}).map(([id, ayes]) => `${escapeHtml((blocs[id] || {}).short_name || id)} ${ayes}/${asNumber((blocs[id] || {}).seats)}`).join(" · ");
+        whipBox.innerHTML = `<strong>Year ${asNumber(bvp.proposed_year)} PGE · December whip count: <span class="${bvp.passes ? "pos" : "neg"}">${asNumber(bvp.ayes)} ayes</span> / 176 needed</strong>
+          <div class="bar"><span style="width:${Math.min(100, asNumber(bvp.ayes) / 3.5).toFixed(1)}%;background:${bvp.passes ? "var(--positive)" : "var(--danger)"}"></span><i></i></div>
+          <div style="margin-top:5px;color:var(--text-muted);font-size:10.5px;">${byBloc}<br>Partners react to changes against the fallback baseline: regional transfers & infrastructure (REG), health/education and taxes on capital (LEFT), corporate tax, total spending and the deficit (LIB). Adjust the levers to negotiate, then whip.</div>`;
+      } else {
+        whipBox.textContent = "No PGE on the order paper. The government drafts next year's budget in October; Congress votes it in December. A defeated or withdrawn PGE means prorogation in January.";
+      }
 
       const alertEl = document.getElementById("budget-alert");
       if (b.policy_locked) {
@@ -2603,7 +2938,7 @@
       const surcharge = Number(f.automatic_fiscal_surcharge_gdp || 0);
       document.getElementById("budget-note").textContent =
         (b.last_outcome ? `${b.last_outcome}. ` : "") +
-        `Automatic rules: ${b.enabled ? "ON" : "OFF"} · December auto-approval: ${b.auto_approve ? "ON" : "OFF"}` +
+        `Automatic rules: ${b.enabled ? "ON" : "OFF"} · PGE decided by Congress each December` +
         (surcharge > 0
           ? ` · Stability-rule surcharge: ${(surcharge * 100).toFixed(2)}% of GDP (${(f.automatic_fiscal_surcharge_revenue_bn || 0).toFixed(2)}B/month)`
           : " · Stability-rule surcharge: 0.00% of GDP") +
@@ -2674,28 +3009,46 @@
       renderDashboard(data);
     }
 
+    let stepping = false;
     async function stepMonths(months) {
-      const res = await fetch("/api/step", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ months }),
-      });
-      const data = await res.json();
-      syncControlsFromState(data);
-      renderDashboard(data);
+      if (stepping) return;
+      stepping = true;
+      document.querySelectorAll(".step-btn").forEach(btn => { btn.disabled = true; });
+      try {
+        const before = asNumber(latestPayload?.current?.month_tick);
+        const { ok, data } = await postJson("/api/step", { months });
+        if (!ok) {
+          showPlayerNotice(apiErrorMessage(data, "The month could not be simulated."), true);
+          return;
+        }
+        applyPayload(data);
+        const advanced = asNumber(data.current.month_tick) - before;
+        if (data.politics?.campaign_over && advanced < months) {
+          showPlayerNotice(`The campaign ended after ${advanced} month${advanced === 1 ? "" : "s"}.`);
+        }
+      } catch (err) {
+        showPlayerNotice(`Simulation failed: ${err.message || "network error"}`, true);
+      } finally {
+        stepping = false;
+        if (latestPayload) renderCampaignControls(latestPayload);
+      }
     }
 
     async function resetSim() {
       const seed = parseInt(document.getElementById("seed-input").value || "42", 10);
       const enable_stochastic_shocks = document.getElementById("stochastic-toggle").checked;
-      const res = await fetch("/api/reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seed, enable_stochastic_shocks }),
-      });
-      const data = await res.json();
-      syncControlsFromState(data);
-      renderDashboard(data);
+      const scenario = document.getElementById("scenario-select").value || null;
+      const label = document.getElementById("scenario-select").selectedOptions[0]?.textContent || "baseline";
+      if (latestPayload && asNumber(latestPayload.current?.month_tick) > 0 && !latestPayload.politics?.campaign_over
+          && !confirm(`Abandon the current campaign and start "${label}"? Bookmarks are discarded.`)) return;
+      const { ok, data } = await postJson("/api/reset", { seed, enable_stochastic_shocks, scenario });
+      if (!ok) {
+        showPlayerNotice(apiErrorMessage(data, "Could not start a new campaign."), true);
+        return;
+      }
+      Object.keys(chatHistories).forEach(key => delete chatHistories[key]);
+      applyPayload(data);
+      showPlayerNotice(`New campaign: ${label}.`);
     }
 
     async function applyLevers() {
@@ -2729,24 +3082,22 @@
 
     async function budgetAction(action) {
       const body = { action };
-      if (action === "set_auto_approve") {
-        body.auto_approve = document.getElementById("budget-auto-toggle").checked;
-      } else if (action === "set_enabled") {
+      if (action === "set_enabled") {
         body.enabled = document.getElementById("budget-enabled-toggle").checked;
-      }
-      const res = await fetch("/api/budget/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const detail = data.detail;
-        alert(typeof detail === "string" ? detail : (detail && detail.message) || "Budget action rejected.");
+      } else if (action === "withdraw" && !confirm("Withdraw the PGE? Last year's accounts will be rolled over in January (prorogation) and spending/tax levers lock.")) {
+        return;
+      } else if (action === "force_prorogation" && !confirm("Force an emergency prorogation now? Spending and tax levers lock until a new PGE passes.")) {
         return;
       }
-      syncControlsFromState(data);
-      renderDashboard(data);
+      const { ok, data } = await postJson("/api/budget/action", body);
+      if (!ok) {
+        showPlayerNotice(apiErrorMessage(data, "Budget action rejected."), true);
+        await fetchState();
+        return;
+      }
+      applyPayload(data);
+      const messages = { whip: "PGE vote whipped.", withdraw: "PGE withdrawn.", propose: "PGE draft refreshed from current levers.", submit: "PGE tabled in Congress." };
+      if (messages[action]) showPlayerNotice(messages[action]);
     }
 
     async function injectClampedPolicy() {

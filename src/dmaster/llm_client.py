@@ -2,16 +2,21 @@
 Prefix-cached structured LLM client and deterministic fallback engine.
 
 Supports:
-1. Live Gemini / OpenAI / Ollama compatible endpoint via HTTP requests with pydantic validation.
-2. Deterministic offline fallback engine (`DeterministicFallbackClient`) providing rich,
-   state-dependent structured responses without requiring external network access or API keys.
+1. A live Google Gemini endpoint (REST, structured JSON output) validated with pydantic.
+2. A deterministic offline path: every caller passes a ``fallback_fn`` that builds a
+   state-dependent response without network access or API keys.
+
+Configuration (environment variables):
+- ``GEMINI_API_KEY`` / ``GOOGLE_API_KEY``: enables the live endpoint.
+- ``DMASTER_MODEL``: model name (default ``gemini-2.5-flash``).
+- ``DMASTER_FORCE_OFFLINE``: any non-empty value forces the deterministic path
+  (the test suite sets this).
 """
 
 from __future__ import annotations
 import json
 import os
-import re
-from typing import Any, Dict, Optional, Type, TypeVar
+from typing import Any, Optional, Type, TypeVar
 import urllib.request
 import urllib.error
 from pydantic import BaseModel
@@ -50,7 +55,7 @@ class LLMClient:
     """Manages LLM communications with structured output enforcement and offline fallback."""
 
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None) -> None:
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or os.getenv("OPENAI_API_KEY")
+        self.api_key = api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
         self.model = model or os.getenv("DMASTER_MODEL", "gemini-2.5-flash")
         self.system_prefix = SYSTEM_PREFIX.strip()
 

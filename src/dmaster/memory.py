@@ -4,7 +4,8 @@ Stanford Smallville-Style Episodic Memory, Retrieval & Commitment Tracking.
 Implements Section 4.2 & 6.1:
 - Episodic Memory nodes with timestamps, importance scores (1-10), and verifiable commitments.
 - Memory Retrieval scoring: Recency + Importance + Semantic/Keyword relevance.
-- Automatic commitment checking against macro state and policy history.
+- A read-only projection of the Soft Layer memory ledger (``episodic_view``).
+  Commitment verification itself lives in ``PoliticalEngine._update_promises``.
 """
 
 from __future__ import annotations
@@ -12,8 +13,7 @@ import math
 from typing import Dict, List, Optional
 from pydantic import BaseModel, Field
 
-from src.hard_layer.state import MacroState
-from src.soft_layer.state import StakeholderState
+from src.soft_layer.state import MemoryEntry
 
 
 class EpisodicMemoryNode(BaseModel):
@@ -69,37 +69,36 @@ class MemoryRetriever:
         return [pair[1] for pair in scored[:top_k]]
 
 
-class CommitmentTracker:
-    """Verifies open promises and commitments made by the Prime Minister."""
+# Importance (1-10) of each soft-layer memory kind when surfaced to an LLM.
+_KIND_IMPORTANCE: Dict[str, int] = {
+    "PROMISE": 8,
+    "PROMISE_BROKEN": 9,
+    "PROMISE_KEPT": 7,
+    "PRESSURE": 7,
+    "CONSULTATION": 4,
+}
 
-    @staticmethod
-    def verify_commitments(
-        stakeholder_id: str,
-        memories: List[EpisodicMemoryNode],
-        current_month: int,
-        macro: MacroState,
-    ) -> List[Tuple[EpisodicMemoryNode, bool]]:
-        """
-        Checks open promises against current macro state.
-        Returns a list of (memory_node, is_honored) for commitments due or evaluated this month.
-        """
-        results = []
-        for m in memories:
-            if not m.is_resolved and m.due_month is not None and m.due_month <= current_month:
-                honored = True
-                if m.verifiable_key and m.target_threshold is not None:
-                    # Spending floor check
-                    if hasattr(macro.fiscal, m.verifiable_key):
-                        current_val = float(getattr(macro.fiscal, m.verifiable_key))
-                        if current_val < m.target_threshold - 1e-4:
-                            honored = False
-                    # Deficit ceiling check
-                    elif m.verifiable_key == "deficit_gdp_max":
-                        if macro.annualized_deficit_to_gdp > m.target_threshold:
-                            honored = False
 
-                m.is_resolved = True
-                m.is_broken = not honored
-                results.append((m, honored))
+def episodic_view(entries: List[MemoryEntry], stakeholder_id: str) -> List[EpisodicMemoryNode]:
+    """Project a stakeholder's soft-layer memory ledger into retrievable nodes.
 
-        return results
+    ``StakeholderState.memory`` is the single source of truth (it is serialized,
+    bookmarked and checked by ``PoliticalEngine._update_promises``). This view
+    only adds the importance scores the retriever needs.
+    """
+    return [
+        EpisodicMemoryNode(
+            node_id=f"{stakeholder_id}-{index}",
+            month=entry.month,
+            importance=_KIND_IMPORTANCE.get(entry.kind, 5),
+            category=entry.kind,
+            summary=entry.text,
+            verifiable_key=entry.verifiable_key,
+            target_threshold=entry.target_threshold,
+            due_month=entry.due_month,
+            # Only open promises count as unresolved; other kinds are events.
+            is_resolved=entry.resolved or entry.kind != "PROMISE",
+            is_broken=entry.is_broken,
+        )
+        for index, entry in enumerate(entries)
+    ]

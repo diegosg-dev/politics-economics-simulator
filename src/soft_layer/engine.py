@@ -17,6 +17,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from src.hard_layer import CohortId, HardLayerEngine, MacroState, SectorId
+from src.hard_layer.levers import apply_lever, shift_lever
 from src.hard_layer.state import BudgetProposal
 
 from src.dmaster.proxies import BatchProxyEngines
@@ -51,13 +52,22 @@ def _log_ratio(value: float, baseline: float) -> float:
     return math.log(max(0.05, value) / max(0.05, baseline))
 
 
+VOTE_SWING = 8.0      # Points of support a party can move between the last count and the vote
+COURT_ANNULS = 0.7    # Chance that a decree without a real emergency falls in court
+
+
 class PoliticalEngine:
     """Soft Layer and Political Orchestrator."""
 
     def __init__(self, seed: int = 42) -> None:
         self.state = create_initial_political_state()
         self.rng = np.random.default_rng(seed + 7919)
+        self.vote_rng = np.random.default_rng(seed + 15013)
         self._bill_sequence = 0
+        # Measures that started (+1) or ended (-1) since the last reset. The
+        # decision desk replays them on its "what if we had not" economies.
+        self.policy_events: List[Tuple[BillState, int]] = []
+        self.assume_budget_passes = False  # Only for forecasts
         self.episodic_memories: Dict[str, List[EpisodicMemoryNode]] = {
             sid: [] for sid in self.state.stakeholders
         }
@@ -106,11 +116,44 @@ class PoliticalEngine:
         self._generate_press(macro, previous)
         self._check_constructive_censure()
 
-        capital_recovery = 1.0 + 0.008 * s.government_cohesion + 0.008 * s.institutional_legitimacy
-        s.political_capital = _clip(s.political_capital + capital_recovery, 0.0, 100.0)
+        # Capital drifts towards what the government's standing can sustain, so
+        # it is worth spending but never piles up on its own.
+        sustainable = 14.0 + 0.6 * s.government_approval + 0.25 * s.government_cohesion
+        s.political_capital = _clip(s.political_capital + 0.12 * (sustainable - s.political_capital), 0.0, 100.0)
         if macro.month_tick >= s.election_month and s.election is None and s.campaign_status == "ACTIVE":
             self._resolve_election(macro)
         self._update_briefing(macro)
+
+    def enact(self, bill: BillState, macro: MacroState, hard: HardLayerEngine, start_month: int) -> None:
+        """Put a measure into force: laws, money, first reactions and what nobody has noticed yet."""
+        active = hard.bridge.active_schedules
+        ended = [s for s in active if any(s.payload.policy_id.startswith(f"{p}:") for p in bill.replaces)]
+        if ended:
+            bill.replaced_schedules = ended
+            hard.bridge.active_schedules = [s for s in active if not any(s is old for old in ended)]
+        for payload in payloads_for_bill(bill):
+            hard.bridge.register_payload(payload, current_month=start_month, strength=bill.strengths.get(payload.policy_id, 1.0))
+        for delay, payload in bill.hidden_payloads:
+            hard.bridge.register_payload(payload, current_month=start_month + delay, strength=bill.strengths.get(payload.policy_id, 1.0))
+        bill.applied_levers = {}
+        for change in bill.lever_changes:
+            bill.applied_levers[change.key] = bill.applied_levers.get(change.key, 0.0) + apply_lever(macro, change)
+        self.shift_mood(macro, bill.mood, 1.0)
+        self.policy_events.append((bill, 1))
+
+    def withdraw(self, bill: BillState, macro: MacroState, hard: HardLayerEngine) -> None:
+        """Undo a measure that a court or Congress has struck down."""
+        hard.bridge.revoke_policy(bill.bill_id)
+        hard.bridge.active_schedules.extend(bill.replaced_schedules)
+        for key, delta in bill.applied_levers.items():
+            shift_lever(macro, key, -delta)
+        self.policy_events.append((bill, -1))
+
+    @staticmethod
+    def shift_mood(macro: MacroState, mood: Dict[int, float], scale: float) -> None:
+        for cohort_id, points in mood.items():
+            cohort = macro.cohorts[CohortId(cohort_id)]
+            cohort.approval_rating = _clip(cohort.approval_rating + scale * points, 10.0, 88.0)
 
     def _apply_routine_institutional_inputs(self, macro: MacroState) -> None:
         s = self.state
@@ -214,8 +257,7 @@ class PoliticalEngine:
             s.institutional_legitimacy = _clip(
                 s.institutional_legitimacy - (3.0 if urgent_necessity else 7.0), 0.0, 100.0
             )
-            for payload in payloads_for_bill(bill):
-                hard.bridge.register_payload(payload, current_month=macro.month_tick + 1)
+            self.enact(bill, macro, hard, macro.month_tick + 1)
             self._news(
                 "The Establishment Center-Left Daily",
                 f"Government bypasses committee stage with {definition.title}",
@@ -308,6 +350,22 @@ class PoliticalEngine:
             count_party(result, party, party.support + party.lobbying_bonus + offsets[key])
         return result
 
+    def cast(self, preview: VoteBreakdown, signed=(), rng=None) -> VoteBreakdown:
+        """The vote itself. Parties waver until the day, except those that signed a pact."""
+        rng = self.vote_rng if rng is None else rng
+        result = VoteBreakdown()
+        for key, party in self.state.blocs.items():
+            swing = rng.normal(0.0, VOTE_SWING * (0.3 if party.government or key in signed else 1.0))
+            count_party(result, party, preview.bloc_support[key] + swing)
+        return result
+
+    def odds(self, preview: VoteBreakdown, signed=()) -> Dict[str, float]:
+        """What the whips can honestly say today: the chance of passing and the likely range of yes votes."""
+        rng = np.random.default_rng(1)
+        votes = [self.cast(preview, signed, rng) for _ in range(100)]
+        ayes = sorted(v.ayes for v in votes)
+        return {"chance": sum(v.passes for v in votes) / 100, "ayes_low": ayes[10], "ayes_high": ayes[89]}
+
     def _process_annual_budget_vote(self, macro: MacroState) -> None:
         """Evaluates annual PGE vote in December."""
         calendar_month = ((self.state.month_tick - 1) % 12) + 1
@@ -315,8 +373,8 @@ class PoliticalEngine:
         if calendar_month == 12 and budget.enabled and budget.auto_approve and budget.phase != "TROIKA":
             proposal = budget.proposal
             if proposal is not None and proposal.status in {"DRAFT", "SUBMITTED"}:
-                vote_res = self.preview_budget_vote(proposal, macro)
-                passes = vote_res.passes
+                vote_res = self.cast(self.preview_budget_vote(proposal, macro))
+                passes = vote_res.passes or self.assume_budget_passes
                 proposal.status = "APPROVED" if passes else "REJECTED"
                 proposal.vote_month = self.state.month_tick
                 budget.last_outcome = f"Year {proposal.proposed_year} budget {'approved' if passes else 'rejected'} by Congress ({vote_res.ayes}–{vote_res.nays})"
@@ -339,13 +397,13 @@ class PoliticalEngine:
     def _process_due_legislation(self, macro: MacroState, hard: HardLayerEngine) -> None:
         for bill in self.state.bills:
             if bill.status == "IN_PARLIAMENT" and bill.vote_month <= self.state.month_tick:
-                result = self.preview_vote(bill)
+                result = self.cast(self.preview_vote(bill), bill.territorial_pacts)
                 bill.result = result
                 if result.passes:
                     bill.status = "ENACTED"
                     self.state.laws_enacted += 1
-                    for payload in payloads_for_bill(bill):
-                        hard.apply_clamped_policy(payload)
+                    self.enact(bill, macro, hard, macro.month_tick)
+                    self._shift_parties(bill)
                     self.state.government_cohesion = _clip(
                         self.state.government_cohesion - 2.0 * bill.controversy, 0.0, 100.0
                     )
@@ -368,14 +426,23 @@ class PoliticalEngine:
                         "WARNING",
                     )
                     self._log(f"{bill.title} rejected {result.ayes}–{result.nays}.")
+            if bill.needs_ratification and bill.status == "ENACTED" and bill.vote_month <= self.state.month_tick:
+                bill.needs_ratification = False
+                self._ratify_decree(bill, macro, hard)
             if (
                 bill.route == "decree"
                 and bill.status == "ENACTED"
                 and bill.court_challenge_month is not None
                 and bill.court_challenge_month <= self.state.month_tick
             ):
+                if self.vote_rng.random() > COURT_ANNULS:
+                    bill.court_challenge_month, bill.court_upheld = None, True
+                    self._news("The Establishment Center-Left Daily", f"Constitutional Court upholds {bill.title}",
+                               "A divided Court accepts that the matter could not wait.", "POSITIVE")
+                    self._log(f"{bill.title} upheld by the Constitutional Court.")
+                    continue
                 bill.status = "ANNULLED"
-                hard.bridge.revoke_policy(bill.bill_id)
+                self.withdraw(bill, macro, hard)
                 self.state.laws_enacted = max(0, self.state.laws_enacted - 1)
                 self.state.institutional_legitimacy = _clip(self.state.institutional_legitimacy - 10.0, 0.0, 100.0)
                 macro.expectations.institutional_credibility = _clip(
@@ -388,6 +455,35 @@ class PoliticalEngine:
                     "WARNING",
                 )
                 self._log(f"{bill.title} annulled by the Constitutional Court.")
+
+    def _ratify_decree(self, bill: BillState, macro: MacroState, hard: HardLayerEngine) -> None:
+        """Congress has one month to confirm a decree-law or it falls."""
+        result = self.cast(self.preview_vote(bill), bill.territorial_pacts)
+        bill.result = result
+        s = self.state
+        if result.passes:
+            self._shift_parties(bill)
+            self._news("The Parliamentary Wire", f"Congress confirms the decree on {bill.title}, {result.ayes}–{result.nays}",
+                       f"{result.abstentions} deputies abstained. The measure stays in force.")
+            self._log(f"Decree ratified: {bill.title} ({result.ayes}–{result.nays}).")
+            return
+        bill.status = "REJECTED"
+        self.withdraw(bill, macro, hard)
+        s.laws_enacted = max(0, s.laws_enacted - 1)
+        s.laws_rejected += 1
+        s.political_capital = _clip(s.political_capital - 6.0, 0.0, 100.0)
+        s.government_cohesion = _clip(s.government_cohesion - 5.0, 0.0, 100.0)
+        s.institutional_legitimacy = _clip(s.institutional_legitimacy - 2.0, 0.0, 100.0)
+        self._news("The Parliamentary Wire", f"Congress strikes down the decree on {bill.title}",
+                   f"Deputies voted {result.nays} against and {result.ayes} for. The measure ends today.", "WARNING")
+        self._log(f"Decree defeated: {bill.title} ({result.ayes}–{result.nays}).")
+
+    def _shift_parties(self, bill: BillState) -> None:
+        """Parties remember what became law."""
+        for key, points in bill.custom_alignment.items():
+            party = self.state.blocs.get(key)
+            if party and not party.government:
+                party.support = _clip(party.support + 0.12 * points, 0.0, 100.0)
 
     def amend_bill(self, bill_id: str, amendment_text: str) -> BillState:
         bill = self._get_bill(bill_id)
@@ -588,7 +684,8 @@ class PoliticalEngine:
             "neighbours": 21 + .25 * s.stakeholders["housing_movement"].ideological_satisfaction,
             "social": 32 + .15 * (s.government_approval - 50),
             "national": 55 + .22 * (s.government_cohesion - 70)
-                        + .18 * (s.stakeholders["national_whip"].trust_score - 20),
+                        + .18 * (s.stakeholders["national_whip"].trust_score - 20)
+                        + .22 * s.stakeholders["national_whip"].ideological_satisfaction,
         }
         regional_base = {"horizon": 33, "catalan": 41, "basque": 47, "basque_left": 28,
                          "galicia": 38, "islands": 51, "south": 33, "levant": 37, "navarre": 60}
@@ -679,7 +776,7 @@ class PoliticalEngine:
         due = [b for b in s.bills if b.status == "IN_PARLIAMENT"]
         for bill in due[:2]:
             preview = self.preview_vote(bill)
-            alerts.append(f"CONGRESS — {bill.title}: vote M{bill.vote_month}, projected {preview.ayes} yes, {preview.nays} no.")
+            alerts.append(f"CONGRESS — {bill.title}: vote M{bill.vote_month}, about {preview.ayes} yes and {preview.nays} no if it were today.")
         if s.censure_risk > 0.40:
             alerts.append(f"POLITICAL CRISIS — Constructive Censure Risk elevated ({100.0 * s.censure_risk:.0f}%).")
         if s.political_capital < 20.0:

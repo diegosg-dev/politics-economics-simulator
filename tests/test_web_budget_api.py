@@ -18,7 +18,7 @@ class TestBudgetAPI(unittest.TestCase):
         self.client = TestClient(app)
         response = self.client.post(
             "/api/reset",
-            json={"seed": 42, "enable_stochastic_shocks": False},
+            json={"seed": 42, "enable_stochastic_shocks": False, "story": False},
         )
         self.assertEqual(response.status_code, 200)
 

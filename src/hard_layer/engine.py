@@ -97,6 +97,20 @@ TAX_SEASONALITY_OMEGA = {
     12: 0.88,
 }
 
+# Share of formal contracts that end and are refilled each month.
+MONTHLY_CONTRACT_CHURN = 0.011
+# Real growth of the export markets Spain sells into.
+WORLD_DEMAND_TREND_ANNUAL = 0.026
+VAT_PASS_THROUGH = 0.75  # Share of a VAT change that reaches shop prices
+# Percent change in imports for a one percent change in domestic demand.
+IMPORT_DEMAND_ELASTICITY = 2.0
+# Sectors where payroll costs leave little room to absorb a higher wage floor.
+LOW_MARGIN_SECTORS = (
+    SectorId.AGRICULTURE_FOOD,
+    SectorId.REAL_ESTATE_CONSTR,
+    SectorId.TOURISM_HOSPITALITY,
+)
+
 
 class HardLayerEngine:
     """
@@ -122,6 +136,9 @@ class HardLayerEngine:
         self.baseline_leontief_demand: np.ndarray = np.ones(7, dtype=np.float64)
         self.baseline_potential_output: np.ndarray = np.ones(7, dtype=np.float64)
         self.baseline_tfp_sec3: float = 1.0
+        self.baseline_domestic_demand: float = 1.0
+        self._income_sigma_scale: Optional[float] = None
+        self._income_gini_scale: float = 1.0
         self._deficit_window: List[float] = [0.0] * 12
         self._nominal_gdp_window: List[float] = [120.0] * 12
         self._calibrate_initial_equilibrium()
@@ -250,6 +267,14 @@ class HardLayerEngine:
         )
         s.nairu_unemployment_rate = 0.115
         s.unemployment_rate = float(s.unemployed_millions / s.active_labor_force_millions)
+        # Matching efficiency must at least refill ordinary contract churn at
+        # tick 0. Below that, employment decays even with no change in demand.
+        churn_vacancies = MONTHLY_CONTRACT_CHURN * sum(
+            sec.formal_labor for j, sec in s.sectors.items() if j != SectorId.PUBLIC_SECTOR
+        )
+        s.beveridge_matching_mu = float(
+            1.12 * math.sqrt(churn_vacancies / max(0.05, s.effective_search_pool_millions))
+        )
         s.accounting_diagnostics["labor_market_residual_millions"] = float(
             s.active_labor_force_millions - s.total_employed_millions - s.unemployed_millions
         )
@@ -277,6 +302,9 @@ class HardLayerEngine:
 
         gov_by_sector = self._government_demand_by_sector()
         investment_by_origin = self._investment_demand_by_origin()
+        self.baseline_domestic_demand = float(
+            sum(cons_by_sector.values()) + sum(gov_by_sector.values()) + investment_by_origin.sum()
+        )
         self._update_baseline_trade_flows()
 
         final_demand_0 = np.zeros(7, dtype=np.float64)
@@ -376,6 +404,12 @@ class HardLayerEngine:
             np.max(np.abs(gross_output_vec - self.baseline_leontief_demand))
         )
 
+        # Opening real unit labour costs are each sector's own break-even reference.
+        for sec in s.sectors.values():
+            sec.baseline_unit_labor_cost_real = float(
+                sec.avg_wage_w / max(1e-6, sec.effective_tfp_a * sec.price_level_p)
+            )
+
         # Income pools and household demand must use the calibrated output mix.
         self._update_nominal_income_and_corporate_finance(is_init=True)
         for _ in range(2):
@@ -467,6 +501,12 @@ class HardLayerEngine:
         # Calibrate household equivalence scale offset (-0.02985) so baseline Tick-0 Gini = 0.585 (Table 3.7.8)
         return float(np.clip(between_gini - 0.02985, 0.25, 0.92))
 
+    def _consumer_tax_factor(self, coh) -> float:
+        """How much VAT changes since t=0 have raised this cohort's own basket."""
+        return 1.0 + sum(
+            coh.basket_weights.get(j, 0.0) * self.state.sectors[SectorId(j)].consumer_tax_wedge for j in range(1, 7)
+        )
+
     def _update_per_capita_metrics(self, is_init: bool = False) -> None:
         """
         Computes all national per-capita, cohort per-capita, and sectoral per-worker metrics.
@@ -521,7 +561,8 @@ class HardLayerEngine:
 
             deflator_c = max(
                 0.5,
-                s.gdp_price_deflator * (1.0 + 0.5 * (coh.cohort_cpi_annual - s.headline_cpi_annual)),
+                s.gdp_price_deflator * (1.0 + 0.5 * (coh.cohort_cpi_annual - s.headline_cpi_annual))
+                * self._consumer_tax_factor(coh),
             )
             real_pc_yd = coh.per_capita_disposable_monthly_eur / deflator_c
             if is_init:
@@ -578,6 +619,11 @@ class HardLayerEngine:
                 sec.vat_rate_lag1 = sec.vat_rate
                 sec.vat_rate = vat_map[j]
                 sec.delta_tau_vat = float(sec.vat_rate - sec.vat_rate_lag1)
+                # Shops pass on most of a VAT change at once. It moves what
+                # households pay, not what producers earn.
+                step = VAT_PASS_THROUGH * sec.delta_tau_vat / (1.0 + sec.vat_rate_lag1)
+                sec.consumer_tax_wedge = float(sec.consumer_tax_wedge + step)
+                sec.recent_vat_changes = sec.recent_vat_changes[1:] + [float(step)]
 
     def _government_demand_by_sector(self) -> Dict[int, float]:
         """Classify each fiscal programme once as a real government purchase.
@@ -756,12 +802,12 @@ class HardLayerEngine:
             exo.oil_price = float(np.clip(exo.oil_price + dP_oil, 45.0, 165.0))
 
             # 2. Eurozone Business Cycle (Y_t^{EZ}, \pi_t^{EZ}) - Bivariate AR(2)
-            eps_y = float(self.rng.normal(0.0, 0.0022))
+            eps_y = float(self.rng.normal(0.0, 0.0040))
             new_ez_gap = float(
                 np.clip(
                     0.75 * exo.ez_output_gap + 0.12 * exo.ez_output_gap_lag1 + eps_y,
-                    -0.035,
-                    0.035,
+                    -0.050,
+                    0.040,
                 )
             )
             exo.ez_output_gap_lag1 = exo.ez_output_gap
@@ -978,7 +1024,7 @@ class HardLayerEngine:
         for j, sec in s.sectors.items():
             sec.tfp_a_lag1 = sec.tfp_a
             sec.effective_tfp_a_lag1 = sec.effective_tfp_a
-            base_drift = 0.0005  # ~0.6% annual baseline TFP drift
+            base_drift = 0.0008  # ~1.0% annual baseline TFP drift
             extra_tfp = (
                 clamped_offsets[TargetVariable.SECTOR_4_TFP_GROWTH]
                 if j == SectorId.TECH_PHARMA_SERVICES
@@ -1029,6 +1075,18 @@ class HardLayerEngine:
         firing_pressure = ((f.firing_cost_indef_months - 20.0) / 20.0) * (1.15 - f.state_capacity_xi)
 
         # 1. Skill-Biased Labor Shares & Sectoral Target Labor Demand / Vacancies / Layoffs
+        # Hiring subsidies and minimum-wage rises move the *level* of employment.
+        # Each is measured against a slow reference, so its effect builds up over
+        # about two years and then stops instead of compounding forever.
+        youth_programme_impulse = float(np.clip(
+            0.0022 * math.log(max(0.05, f.spend_youth_hiring_bn) / max(0.05, f.youth_hiring_reference_bn)),
+            -0.004, 0.004,
+        ))
+        real_smi = f.minimum_wage_smi_k / max(0.5, s.gdp_price_deflator)
+        smi_shock = 0.055 * float(np.clip(real_smi / max(0.3, f.minimum_wage_reference_k) - 1.0, -0.25, 0.50))
+        f.youth_hiring_reference_bn += (f.spend_youth_hiring_bn - f.youth_hiring_reference_bn) / 24.0
+        f.minimum_wage_reference_k += (real_smi - f.minimum_wage_reference_k) / 24.0
+
         total_vacancies = 0.0
         total_layoffs = 0.0
         eta_fire_temp = 0.22
@@ -1062,20 +1120,22 @@ class HardLayerEngine:
                 continue
 
             youth_sub_boost = (
-                0.015 * ((f.spend_youth_hiring_bn - 0.3) / 0.3)
+                youth_programme_impulse
                 if j in (SectorId.TOURISM_HOSPITALITY, SectorId.TECH_PHARMA_SERVICES)
                 else 0.0
             )
+            smi_drag = smi_shock * (0.16 if j in LOW_MARGIN_SECTORS else 0.03)
             seasonal_tour = (
                 0.012 if (j == SectorId.TOURISM_HOSPITALITY and is_summer_season)
                 else (-0.006 if j == SectorId.TOURISM_HOSPITALITY else 0.0)
             )
-            ulc_drag = max(0.0, (sec.avg_wage_w / max(1e-6, sec.effective_tfp_a)) / max(1e-6, sec.baseline_unit_labor_cost_real) - 1.05)
+            real_ulc = sec.avg_wage_w / max(1e-6, sec.effective_tfp_a * sec.price_level_p)
+            ulc_drag = max(0.0, real_ulc / max(1e-6, sec.baseline_unit_labor_cost_real) - 1.05)
             # Labor demand responds gradually to the output gap. Using a level
             # target (rather than compounding a large gap coefficient every
             # month) avoids an artificial race to full employment.
             desired_formal = sec.formal_labor * (
-                1.0 + 0.03 * sec.output_gap + youth_sub_boost - 0.04 * ulc_drag
+                1.0 + 0.055 * sec.output_gap + youth_sub_boost - 0.04 * ulc_drag - smi_drag
             )
             sec.target_labor_demand = float(np.clip(desired_formal, 0.20, 8.50))
 
@@ -1097,16 +1157,16 @@ class HardLayerEngine:
             # Vacancies vs Layoffs & ERTE Furlough Buffer (Sec 3.7.3.B).
             # These are actual contract-stock flows: they are applied exactly
             # once here. Hires are filled later by the Beveridge matches.
-            baseline_churn = 0.011 * sec.formal_labor
+            baseline_churn = MONTHLY_CONTRACT_CHURN * sec.formal_labor
             if sec.target_labor_demand >= sec.formal_labor:
                 # Replacement churn is separated first, then net expansion is
                 # posted as vacancies for the matching function.
                 churn_separations = min(sec.labor_temporales * 0.5, baseline_churn)
                 sec.labor_temporales = float(max(0.0, sec.labor_temporales - churn_separations))
                 sec.monthly_layoffs = float(churn_separations + erte_unwind_layoffs)
-                sec.vacancies = float(
-                    (sec.target_labor_demand - sec.formal_labor) + churn_separations
-                )
+                # The gap is measured after churn, so it already contains the
+                # replacement posts; adding churn again would double count it.
+                sec.vacancies = float(sec.target_labor_demand - sec.formal_labor)
             else:
                 excess_labor = max(0.0, sec.formal_labor - sec.target_labor_demand)
                 churn_separations = min(sec.labor_temporales * 0.5, baseline_churn)
@@ -1201,8 +1261,10 @@ class HardLayerEngine:
                 sec.labor_indefinidos = float(np.clip(3.05 * (pub_ratio ** 0.35), 2.2, 3.8))
                 sec.labor_temporales = float(np.clip(0.68 * (pub_ratio ** 0.50), 0.3, 1.3))
                 monthly_exp_pi = s.expectations.expected_inflation_12m / 12.0
-                sec.monthly_wage_indef *= 1.0 + 0.0005 + 0.50 * (monthly_exp_pi - 0.020 / 12.0)
-                sec.monthly_wage_temp *= 1.0 + 0.0005 + 0.50 * (monthly_exp_pi - 0.020 / 12.0)
+                # Civil-service pay settlements track most of expected inflation.
+                public_settlement = 1.0 + 0.020 / 12.0 + 0.70 * (monthly_exp_pi - 0.020 / 12.0)
+                sec.monthly_wage_indef *= public_settlement
+                sec.monthly_wage_temp *= public_settlement
                 sec.avg_wage_w = self._compute_sector_composite_wage(sec)
                 raw_dln_w = 12.0 * math.log(max(1e-9, sec.avg_wage_w / max(1e-9, sec.avg_wage_w_lag1)))
                 sec.delta_ln_w = float(0.75 * sec.delta_ln_w + 0.25 * raw_dln_w)
@@ -1216,15 +1278,20 @@ class HardLayerEngine:
             )
             sec.monthly_hires = float(sec_hires)
             formal_prev = max(1e-6, sec.formal_labor)
-            hire_temp_share = float(np.clip(sec.labor_temporales / formal_prev, 0.05, 0.70))
+            # Churn separates temporary contracts, so replacement hiring is mostly
+            # temporary too. Net growth follows the sector's existing mix. Strict
+            # dismissal rules and the reform bridge tilt both margins.
+            temp_sub = 0.08 * firing_pressure + clamped_offsets[TargetVariable.TEMP_CONTRACT_SUBSTITUTION]
+            replacement_share = min(1.0, MONTHLY_CONTRACT_CHURN * formal_prev / max(1e-6, sec_hires))
+            existing_share = sec.labor_temporales / formal_prev
+            hire_temp_share = float(np.clip(
+                replacement_share + (1.0 - replacement_share) * existing_share + 1.5 * temp_sub,
+                0.05, 1.0,
+            ))
             sec.labor_temporales = float(sec.labor_temporales + hire_temp_share * sec_hires)
             sec.labor_indefinidos = float(sec.labor_indefinidos + (1.0 - hire_temp_share) * sec_hires)
 
-            low_margin_mult = 1.45 if j in (
-                SectorId.AGRICULTURE_FOOD,
-                SectorId.REAL_ESTATE_CONSTR,
-                SectorId.TOURISM_HOSPITALITY,
-            ) else 0.55
+            low_margin_mult = 1.45 if j in LOW_MARGIN_SECTORS else 0.55
 
             marginal_prod_proxy = sec.potential_output / max(1e-6, sec.total_labor)
             smi_vs_prod = max(0.0, (f.minimum_wage_smi_k / max(0.5, marginal_prod_proxy * 0.25)) - 1.0)
@@ -1236,21 +1303,6 @@ class HardLayerEngine:
                 + clamped_offsets[TargetVariable.SHADOW_ECONOMY_PRESSURE]
             ) * low_margin_mult
 
-            youth_sub_boost = (
-                0.015 * ((f.spend_youth_hiring_bn - 0.3) / 0.3)
-                if j in (SectorId.TOURISM_HOSPITALITY, SectorId.TECH_PHARMA_SERVICES)
-                else 0.0
-            )
-            seasonal_tour = (
-                0.008 if (j == SectorId.TOURISM_HOSPITALITY and is_summer_season)
-                else (-0.004 if j == SectorId.TOURISM_HOSPITALITY else 0.0)
-            )
-            demand_impulse = 0.12 * sec.output_gap + youth_sub_boost + seasonal_tour
-
-            temp_sub = (
-                0.08 * firing_pressure
-                + clamped_offsets[TargetVariable.TEMP_CONTRACT_SUBSTITUTION]
-            )
             # Demand and contract substitution affect the shadow pool, while
             # formal contract stocks are governed only by the flows above.
             shadow_growth = 0.08 * shadow_pressure - 0.03 * sec.output_gap
@@ -1278,7 +1330,7 @@ class HardLayerEngine:
             wage_drift_temp = (
                 monthly_wage_curve
                 + 0.0005 * sec.output_gap
-                + 0.15 * max(0.0, smi_pressure) / 12.0
+                + 0.80 * max(0.0, smi_pressure) / 12.0
             )
 
             sec.monthly_wage_indef = float(
@@ -1345,7 +1397,7 @@ class HardLayerEngine:
         )
 
         s.youth_unemployment_rate = float(
-            np.clip(2.15 * s.unemployment_rate + 0.018, 0.08, 0.60)
+            np.clip(self._youth_unemployment_ratio() * s.unemployment_rate + 0.018, 0.08, 0.60)
         )
         s.shadow_economy_share_gdp = float(
             np.clip(total_shadow / max(1.0, s.total_employed_millions), 0.05, 0.35)
@@ -1431,10 +1483,10 @@ class HardLayerEngine:
             # cycle. Replacement investment remains the dominant term.
             net_inv_rate = (
                 0.0014
-                + 0.020 * sec.output_gap
+                + 0.010 * sec.output_gap
                 - 0.12 * rate_drag
-                - 0.10 * tax_drag
-                + 0.25 * conf_boost
+                - 0.05 * tax_drag
+                + 0.10 * conf_boost
             )
             sec.investment_monthly = float(
                 max(0.20 * replacement_inv, replacement_inv * (1.0 + 15.0 * net_inv_rate) * credit_freeze_mult)
@@ -1466,7 +1518,8 @@ class HardLayerEngine:
         cons_by_sector = {j: 0.0 for j in range(1, 8)}
         for coh in s.cohorts.values():
             for j_idx, weight in coh.basket_weights.items():
-                p_j = max(0.5, s.sectors[SectorId(j_idx)].price_level_p)
+                seller = s.sectors[SectorId(j_idx)]
+                p_j = max(0.5, seller.price_level_p * (1.0 + seller.consumer_tax_wedge))
                 cons_by_sector[j_idx] += (weight * coh.consumption) / p_j
 
         sec3 = s.sectors[SectorId.HEAVY_INDUSTRY_AUTO]
@@ -1478,7 +1531,20 @@ class HardLayerEngine:
         reer_gap = max(0.0, s.aggregate_reer - 1.0)
 
         # Multi-sector trade block. Net exports are the difference between the
-        # explicit export and import levels; no sector is omitted.
+        # explicit export and import levels; no sector is omitted. World markets
+        # grow, and imports follow what the country buys.
+        world_trend = (1.0 + WORLD_DEMAND_TREND_ANNUAL) ** (s.month_tick / 12.0)
+        # Imports absorb much of any extra spending, which keeps fiscal and tax
+        # multipliers near or below one in a small open economy.
+        gov_by_sector = self._government_demand_by_sector()
+        investment_by_origin = self._investment_demand_by_origin()
+        domestic_demand = (
+            sum(cons_by_sector.values()) + sum(gov_by_sector.values()) + float(investment_by_origin.sum())
+        )
+        domestic_ratio = float(np.clip(
+            (domestic_demand / max(1.0, self.baseline_domestic_demand)) ** IMPORT_DEMAND_ELASTICITY,
+            0.4, 2.2,
+        ))
         for j, sec in s.sectors.items():
             if sec.baseline_exports_real <= 0.0 and sec.baseline_imports_real <= 0.0:
                 sec.exports_real_monthly = 0.0
@@ -1515,12 +1581,11 @@ class HardLayerEngine:
             else:
                 exports = 0.0
                 imports = 0.0
+            exports *= world_trend
+            imports *= domestic_ratio
             sec.exports_real_monthly = float(exports)
             sec.imports_real_monthly = float(imports)
             sec.net_exports_monthly = float(exports - imports)
-
-        gov_by_sector = self._government_demand_by_sector()
-        investment_by_origin = self._investment_demand_by_origin()
 
         final_demand = np.zeros(7, dtype=np.float64)
         for idx in range(1, 8):
@@ -1643,6 +1708,14 @@ class HardLayerEngine:
         s.accounting_diagnostics["io_output_demand_gap_bn"] = float(
             np.max(np.abs(gross_output_vec - leontief_demand))
         )
+
+    def _youth_unemployment_ratio(self) -> float:
+        """Youth joblessness relative to the national rate. Hiring support, training and entry wages move it."""
+        f = self.state.fiscal
+        support = math.log(max(0.05, f.youth_hiring_reference_bn) / 0.3)
+        training = math.log(max(0.2, f.spend_higher_ed_fp_bn) / 1.8)
+        entry_wage = f.minimum_wage_smi_k / max(0.5, self.state.gdp_price_deflator) / 1.134 - 1.0
+        return float(np.clip(2.15 - 0.22 * support - 0.20 * training + 0.45 * entry_wage, 1.5, 2.8))
 
     def _update_nominal_income_and_corporate_finance(self, is_init: bool = False) -> None:
         r"""Current-price factor income partition and corporate/banking finance.
@@ -1947,7 +2020,6 @@ class HardLayerEngine:
                 sec.phillips_lambda * exp.expected_inflation_12m
                 + sec.phillips_gamma * (sec.delta_ln_w - sec.delta_ln_a)
                 + sec.phillips_psi * s.delta_ln_p_energy
-                + sec.delta_tau_vat
                 + sec.phillips_kappa * capacity_gap_ratio
                 + sec.inventory_scarcity_premium
             )
@@ -1967,11 +2039,17 @@ class HardLayerEngine:
         total_pop = 0.0
         for coh in s.cohorts.values():
             c_pi = coh.rent_basket_weight * s.delta_ln_rent
+            tax_year = tax_step = 0.0
             for j_idx in range(1, 7):
                 w_cj = coh.basket_weights.get(j_idx, 0.0)
-                c_pi += w_cj * s.sectors[SectorId(j_idx)].inflation_annual
+                seller = s.sectors[SectorId(j_idx)]
+                c_pi += w_cj * seller.inflation_annual
+                tax_year += w_cj * sum(seller.recent_vat_changes)
+                tax_step += w_cj * seller.recent_vat_changes[-1]
+            # A VAT change lifts the price level once and stays in the annual rate for a year.
+            coh.cohort_price_index = float(coh.cohort_price_index * (1.0 + c_pi / 12.0 + tax_step))
+            c_pi += tax_year
             coh.cohort_cpi_annual = float(c_pi)
-            coh.cohort_price_index = float(coh.cohort_price_index * (1.0 + c_pi / 12.0))
             pop_weighted_cpi += coh.population_millions * c_pi
             total_pop += coh.population_millions
 
@@ -2169,7 +2247,7 @@ class HardLayerEngine:
             )
         )
         s.youth_unemployment_rate = float(
-            np.clip(2.15 * s.unemployment_rate + 0.018, 0.08, 0.60)
+            np.clip(self._youth_unemployment_ratio() * s.unemployment_rate + 0.018, 0.08, 0.60)
         )
 
     def _update_household_incomes_and_consumption(
@@ -2424,7 +2502,8 @@ class HardLayerEngine:
             else:
                 real_yd = coh.disposable_income / max(
                     0.5,
-                    s.gdp_price_deflator * (1.0 + 0.5 * (coh.cohort_cpi_annual - s.headline_cpi_annual)),
+                    s.gdp_price_deflator * (1.0 + 0.5 * (coh.cohort_cpi_annual - s.headline_cpi_annual))
+                    * self._consumer_tax_factor(coh),
                 )
                 coh.real_disposable_income_index = float(
                     100.0 * (real_yd / max(1e-6, coh.baseline_real_yd))
@@ -2505,16 +2584,19 @@ class HardLayerEngine:
             s.bank_npl_ratio = float(np.clip(s.bank_npl_stock_bn / total_private_credit, 0.005, 0.25))
 
             # Bank Capital Adequacy Ratio CAR_t (Exact Eq. in Sec 3.7.5.C):
-            # \Delta CAR_t = 0.0012 - 0.35*(NPL_Ratio_t - NPL_Ratio_0) - 0.15*((Spread_t - Spread_0)/Spread_{max}) - \tau_{bank_windfall,t}
+            # \Delta CAR_t = 0.035*(CAR_0 - CAR_t) - 0.018*(NPL_Ratio_t - NPL_Ratio_0) - 0.0016*((Spread_t - Spread_0)/Spread_{max}) - 0.10*\tau_{bank_windfall,t}/12
             # Note: At steady-state baseline (NPL_Ratio_t = NPL_Ratio_0, Spread_t = 65 bps, \tau_{bank_windfall} = 0),
             # net retained earnings replenish capital toward CAR_0 = 12.50% while dividend payout balances the 0.0012 gross margin.
             spread_diff_ratio = (f.sovereign_spread_bps - 65.0) / max(1.0, f.spread_max_bps)
-            car_mean_reversion = 0.0012 * ((s.baseline_bank_car_ratio - s.bank_car_ratio) / 0.025)
+            # Banks rebuild capital from profits, about a third of any gap in a
+            # year. In the long run 100 bps of extra spread costs roughly half a
+            # point of capital, and so does one more point of bad loans.
+            car_mean_reversion = 0.035 * (s.baseline_bank_car_ratio - s.bank_car_ratio)
             delta_car = (
                 car_mean_reversion
-                - 0.35 * (s.bank_npl_ratio - s.baseline_npl_ratio)
-                - 0.15 * spread_diff_ratio
-                - (f.bank_windfall_tax_rate / 12.0)
+                - 0.018 * (s.bank_npl_ratio - s.baseline_npl_ratio)
+                - 0.0016 * spread_diff_ratio
+                - 0.10 * (f.bank_windfall_tax_rate / 12.0)
             )
             s.bank_car_ratio = float(np.clip(s.bank_car_ratio + delta_car, 0.065, 0.180))
 
@@ -2585,7 +2667,9 @@ class HardLayerEngine:
                     f.pension_reserve_fund_bn = 0.0
 
         # --- Bucket 2: General State Budget (PGE) ---
-        audit_efficiency = 0.88 + 0.15 * f.state_capacity_xi
+        # Exemptions, deferrals and evasion leave a gap between statutory and
+        # collected tax. The opening value yields a deficit near 2.5% of GDP.
+        audit_efficiency = (0.88 + 0.15 * f.state_capacity_xi) * (1.0 - f.structural_collection_gap)
         irpf_rev = sum(
             coh.gross_wage_income * coh.irpf_effective_rate for coh in s.cohorts.values()
         ) * audit_efficiency
@@ -2611,7 +2695,7 @@ class HardLayerEngine:
         )
 
         # Banking Windfall Tax revenue
-        f.bank_windfall_tax_revenue_bn = float(max(0.0, f.bank_windfall_tax_rate * 25.0))
+        f.bank_windfall_tax_revenue_bn = float(max(0.0, f.bank_windfall_tax_rate * 9.0))
 
         # Disaggregated VAT + Special Excise Taxes (Impuestos Especiales on Hydrocarbons, Electricity & Tobacco)
         vat_erosion = 1.0 - 0.65 * s.shadow_economy_share_gdp
@@ -2719,7 +2803,13 @@ class HardLayerEngine:
         )
 
         if not is_init:
-            self._deficit_window.append(float(f.seasonal_total_deficit_bn))
+            # Markets and Brussels look at general government: the state budget plus
+            # Social Security, without the internal transfer between the two. A
+            # pension surplus helps, and drawing down the reserve fund counts.
+            general_government_deficit = (
+                f.seasonal_total_deficit_bn - f.ss_budget_transfer_bn - f.ss_monthly_balance_bn
+            )
+            self._deficit_window.append(float(general_government_deficit))
             self._deficit_window.pop(0)
             self._nominal_gdp_window.append(float(s.monthly_nominal_gdp_bn))
             self._nominal_gdp_window.pop(0)
@@ -2838,14 +2928,19 @@ class HardLayerEngine:
         for cid, coh in s.cohorts.items():
             if cid == CohortId.CHILDREN:
                 continue
-            real_yd_delta = coh.real_disposable_income_index - 100.0
+            # Voters judge their living standard twice: against the start of the
+            # term, and against roughly the last year. The second is stronger.
+            index = coh.per_capita_real_disposable_index
+            coh.living_standard_reference += (index - coh.living_standard_reference) / 14.0
+            real_yd_delta = 0.45 * (index - 100.0) + 1.10 * (index - coh.living_standard_reference)
             cpi_penalty = (coh.cohort_cpi_annual - 0.020) * 220.0
             unemp_penalty = (
                 (s.youth_unemployment_rate - 0.265) * 140.0
                 if cid == CohortId.YOUTH_PRECARIAT
                 else (s.unemployment_rate - 0.115) * 110.0
             )
-            target_app = 49.0 + 0.65 * real_yd_delta - cpi_penalty - unemp_penalty
+            rent_penalty = coh.rent_basket_weight * 90.0 * (s.rent_inflation_annual - 0.025)
+            target_app = 47.5 + real_yd_delta - cpi_penalty - unemp_penalty - rent_penalty
             coh.approval_rating = float(
                 np.clip(0.82 * coh.approval_rating + 0.18 * target_app, 10.0, 88.0)
             )
@@ -2863,7 +2958,7 @@ class HardLayerEngine:
         driven by bank capital, asset quality, sovereign stress and confidence:
         \[
         \chi_t^{credit}
-        =1+1.50\frac{CAR_t-CAR_0}{0.025}
+        =1+0.60\frac{CAR_t-CAR_0}{0.025}
           -2.00(NPL_t-NPL_0)
           -0.025\frac{Spread_t-65}{100}
           +0.35\frac{BCI_t-54}{100}
@@ -2873,7 +2968,7 @@ class HardLayerEngine:
         f = s.fiscal
         target = (
             1.0
-            + 1.50 * (s.bank_car_ratio - s.baseline_bank_car_ratio) / 0.025
+            + 0.60 * (s.bank_car_ratio - s.baseline_bank_car_ratio) / 0.025
             - 2.00 * (s.bank_npl_ratio - s.baseline_npl_ratio)
             - 0.025 * (f.sovereign_spread_bps - 65.0) / 100.0
             + 0.35 * (s.expectations.business_confidence_index - 54.0) / 100.0
@@ -3042,14 +3137,14 @@ class HardLayerEngine:
         for cid in adult_ids:
             coh = s.cohorts[cid]
             pop = max(1e-6, coh.population_millions)
-            mean = max(1.0, coh.disposable_income / pop)
+            mean = max(0.05, coh.disposable_income / pop)
             sigma = {
                 CohortId.YOUTH_PRECARIAT: 0.48,
                 CohortId.PRIME_WORKING: 0.52,
                 CohortId.HIGH_SKILL: 0.66,
                 CohortId.CAPITALISTS: 0.88,
                 CohortId.RETIREES: 0.38,
-            }[cid]
+            }[cid] * (self._income_sigma_scale or 1.0)
             pops.append(pop)
             means.append(mean)
             sigmas.append(sigma)
@@ -3059,47 +3154,74 @@ class HardLayerEngine:
         pop_shares = [p / total_pop for p in pops]
         income_shares = [p * m / max(1e-9, total_income) for p, m in zip(pops, means)]
 
-        grid_n = 800
-        lorenz_prev = 0.0
-        lorenz_values: List[float] = []
-        quantile_values: List[float] = []
-        for i in range(grid_n + 1):
-            q = i / grid_n
-            mixture_x = min(
-                mean * math.exp(-0.5 * sigma * sigma + sigma * normal.inv_cdf(max(1e-9, min(1.0 - 1e-9, q))))
-                for mean, sigma in zip(means, sigmas)
+        def population_share_below(z: float) -> float:
+            """CDF of the population mixture: the share of adults with income below z."""
+            if z <= 0.0:
+                return 0.0
+            return sum(
+                share * normal.cdf((math.log(z) - math.log(mean)) / sigma + 0.5 * sigma)
+                for share, mean, sigma in zip(pop_shares, means, sigmas)
             )
-            quantile_values.append(mixture_x)
-            # Integrate the mixture quantile function with trapezoids.
-            if i > 0:
-                dq = 1.0 / grid_n
-                lorenz_prev += 0.5 * (quantile_values[i - 1] + mixture_x) * dq / max(
-                    1e-9,
-                    total_income / total_pop,
-                )
-            lorenz_values.append(lorenz_prev)
+
+        def income_share_below(z: float) -> float:
+            """Share of all income received by adults with income below z."""
+            if z <= 0.0:
+                return 0.0
+            return sum(
+                share * normal.cdf((math.log(z) - math.log(mean)) / sigma - 0.5 * sigma)
+                for share, mean, sigma in zip(income_shares, means, sigmas)
+            )
+
+        def quantile(q: float) -> float:
+            low, high = 1e-4, 1e4
+            for _ in range(48):
+                mid = math.sqrt(low * high)
+                low, high = (mid, high) if population_share_below(mid) < q else (low, mid)
+            return math.sqrt(low * high)
+
+        # Both axes of the Lorenz curve are exact at every income level z.
+        points = [(0.0, 0.0)]
+        low_z, high_z = math.log(min(means) / 60.0), math.log(max(means) * 60.0)
+        for i in range(161):
+            z = math.exp(low_z + (high_z - low_z) * i / 160)
+            points.append((population_share_below(z), income_share_below(z)))
+        points.append((1.0, 1.0))
+        lorenz_area = sum(
+            0.5 * (y0 + y1) * (x1 - x0) for (x0, y0), (x1, y1) in zip(points, points[1:])
+        )
 
         # Standard Gini integral: \(G=1-2\int_0^1 L(q)dq\).
-        gini_integral = 1.0 - 2.0 * lorenz_values[-1]
+        gini_integral = 1.0 - 2.0 * lorenz_area
 
-        def cohort_poverty_share(z: float) -> float:
-            total = 0.0
-            for share, mean, sigma in zip(pop_shares, means, sigmas):
-                if z <= 0.0:
-                    total += share
-                    continue
-                shifted = (math.log(z) - math.log(mean) + 0.5 * sigma * sigma) / max(0.05, sigma)
-                total += share * normal.cdf(shifted)
-            return total
-
-        median_income = quantile_values[grid_n // 2]
+        median_income = quantile(0.50)
         poverty_line = 0.60 * median_income
-        poverty_rate = cohort_poverty_share(poverty_line)
-        bottom_50 = lorenz_values[grid_n // 2]
-        bottom_40 = lorenz_values[int(0.60 * grid_n)] - lorenz_values[grid_n // 2]
-        top_10 = 1.0 - lorenz_values[int(0.90 * grid_n)]
-        top_1 = 1.0 - lorenz_values[int(0.99 * grid_n)]
+        poverty_rate = population_share_below(poverty_line)
+        bottom_50 = income_share_below(median_income)
+        bottom_40 = income_share_below(quantile(0.40))
+        top_10 = 1.0 - income_share_below(quantile(0.90))
+        top_1 = 1.0 - income_share_below(quantile(0.99))
         palma = top_10 / max(0.05, bottom_40)
+
+        def cohort_poverty(cid: CohortId) -> float:
+            idx = adult_ids.index(cid)
+            sigma = sigmas[idx]
+            return normal.cdf((math.log(poverty_line) - math.log(means[idx])) / sigma + 0.5 * sigma)
+
+        if is_init:
+            # Anchor within-group dispersion to 18% relative poverty and report
+            # the Gini on the 0.34 survey scale. Later moves are model-driven.
+            if self._income_sigma_scale is None:
+                low, high = 0.3, 2.5
+                for _ in range(24):
+                    self._income_sigma_scale = 0.5 * (low + high)
+                    if self._poverty_at_scale(means, pop_shares, sigmas) < 0.180:
+                        low = self._income_sigma_scale
+                    else:
+                        high = self._income_sigma_scale
+                self._update_income_distribution(is_init=True)
+                return
+            self._income_gini_scale = 0.340 / max(0.05, gini_integral)
+        gini_integral *= self._income_gini_scale
 
         c2 = s.cohorts[CohortId.YOUTH_PRECARIAT]
         c3 = s.cohorts[CohortId.PRIME_WORKING]
@@ -3118,8 +3240,8 @@ class HardLayerEngine:
         dist = s.income_distribution
         dist.disposable_income_gini = float(np.clip(gini_integral, 0.15, 0.75))
         dist.wealth_gini_reference = s.net_wealth_gini
-        dist.median_disposable_income_monthly_eur = median_income
-        dist.mean_disposable_income_monthly_eur = total_income / total_pop
+        dist.median_disposable_income_monthly_eur = 1000.0 * median_income
+        dist.mean_disposable_income_monthly_eur = 1000.0 * total_income / total_pop
         dist.relative_poverty_rate = float(np.clip(poverty_rate, 0.0, 0.85))
         dist.relative_poverty_gap_pct = float(np.clip(0.10 + 0.35 * poverty_rate, 0.0, 0.65))
         dist.palma_ratio = float(np.clip(palma, 0.4, 8.0))
@@ -3136,15 +3258,21 @@ class HardLayerEngine:
         )
         dist.mortgage_service_stress_rate = float(np.clip(mortgage_stress, 0.0, 0.85))
         dist.child_poverty_rate = float(np.clip(1.15 * poverty_rate, 0.0, 0.90))
-        dist.elderly_poverty_rate = float(
-            np.clip(
-                cohort_poverty_share(poverty_line * 0.85)
-                - poverty_rate
-                + 0.05,
-                0.0,
-                0.80,
+        dist.elderly_poverty_rate = float(np.clip(cohort_poverty(CohortId.RETIREES), 0.0, 0.80))
+
+    def _poverty_at_scale(self, means, pop_shares, base_sigmas) -> float:
+        """Relative poverty of the opening mixture at the trial dispersion scale."""
+        normal = NormalDist()
+        sigmas = [sigma * self._income_sigma_scale for sigma in base_sigmas]
+
+        def below(z: float) -> float:
+            return sum(
+                share * normal.cdf((math.log(z) - math.log(mean)) / sigma + 0.5 * sigma)
+                for share, mean, sigma in zip(pop_shares, means, sigmas)
             )
-        )
-        if is_init:
-            dist.disposable_income_gini = 0.340
-            dist.relative_poverty_rate = 0.180
+
+        low, high = 1e-3, 1e3
+        for _ in range(48):
+            mid = math.sqrt(low * high)
+            low, high = (mid, high) if below(mid) < 0.5 else (low, mid)
+        return below(0.60 * math.sqrt(low * high))

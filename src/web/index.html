@@ -635,12 +635,14 @@
   </style>
   <link rel="stylesheet" href="/static/office.css">
   <link rel="stylesheet" href="/static/people.css">
+  <link rel="stylesheet" href="/static/desk.css">
   <script src="/static/desktop.js" defer></script>
 </head>
-<body data-page="briefing">
+<body data-page="desk">
   <nav id="rail" aria-label="Campaign">
     <div class="wordmark"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#landmark"/></svg><div>Mandate</div></div>
     <small>Office</small>
+<button data-view="desk" onclick="go('desk')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#file-text"/></svg>Your desk</button>
 <button data-view="briefing" onclick="go('briefing')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#layout-dashboard"/></svg>Briefing</button>
 <button data-view="parliament" onclick="go('parliament')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#landmark"/></svg>Parliament<span id="exec-bill-count">0</span></button>
 <button data-view="stakeholders" onclick="go('stakeholders')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#users-round"/></svg>People</button>
@@ -649,7 +651,7 @@
 <small>Economy</small>
 <button data-view="economy" onclick="go('economy')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#chart-no-axes-combined"/></svg>Indicators</button>
 <button data-view="budget" onclick="go('budget')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#scroll-text"/></svg>Budget</button>
-<button data-view="controls" onclick="go('controls')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#sliders-horizontal"/></svg>Policy controls</button>
+<button data-view="controls" onclick="go('controls')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#sliders-horizontal"/></svg>Laboratory</button>
 <a href="/explorer"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#database"/></svg>Data explorer</a>
 
     <div class="rail-end">
@@ -676,7 +678,7 @@
   </dialog>
   <div class="workspace" id="workspace-grid">
     <aside class="sidebar" tabindex="-1">
-      <div class="tools"><h2>Policy controls</h2><label><input type="checkbox" id="stochastic-toggle" onchange="applyLevers()"> Random shocks</label></div>
+      <div class="tools"><div><h2>Laboratory</h2><p>Move any number in the model directly. This skips Congress, politics and cost, so it is for experiments. To govern, use your desk.</p></div><label><input type="checkbox" id="stochastic-toggle" onchange="applyLevers()"> Random shocks</label></div>
       <div class="sidebar-tabs">
         <button class="sidebar-tab active" onclick="switchSidebarTab('budget')" id="tab-btn-budget">Budget & SS</button>
         <button class="sidebar-tab" onclick="switchSidebarTab('taxes')" id="tab-btn-taxes">Taxes & VAT</button>
@@ -2512,5 +2514,6 @@
   </script>
   <script src="/static/people.js"></script>
   <script src="/static/office.js"></script>
+  <script src="/static/desk.js"></script>
 </body>
 </html>

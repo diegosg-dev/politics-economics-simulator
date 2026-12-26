@@ -101,6 +101,16 @@ class BillState:
     territorial_pacts: List[str] = field(default_factory=list)
     custom_alignment: Dict[str, float] = field(default_factory=dict)
     custom_payloads: Optional[List[Any]] = None
+    # Written by the decision desk (src/game/decisions.py)
+    lever_changes: List[Any] = field(default_factory=list)     # LeverChange, in native units
+    applied_levers: Dict[str, float] = field(default_factory=dict)
+    strengths: Dict[str, float] = field(default_factory=dict)   # policy_id -> how well it works in practice
+    court_upheld: bool = False
+    hidden_payloads: List[Any] = field(default_factory=list)   # (delay in months, payload)
+    mood: Dict[int, float] = field(default_factory=dict)       # Approval points by cohort
+    replaces: List[str] = field(default_factory=list)          # Policy prefixes this measure ends
+    replaced_schedules: List[Any] = field(default_factory=list)
+    needs_ratification: bool = False
 
 
 @dataclass

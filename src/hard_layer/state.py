@@ -176,6 +176,7 @@ class CohortState:
     baseline_real_yd: float = 1.0
     baseline_per_capita_real_yd: float = 1.0
     approval_rating: float = 50.0         # Disaggregated CIS approval (%)
+    living_standard_reference: float = 100.0  # Real income that this group has grown used to
 
 
 @dataclass
@@ -277,6 +278,8 @@ class SectorState:
     delta_ln_w: float = 0.026             # \Delta \ln W_{j,t} (annualized rate)
     delta_ln_a: float = 0.006             # \Delta \ln A_{j,t}^{eff} (annualized rate)
     delta_tau_vat: float = 0.0            # \Delta \tau_{VAT,j}
+    consumer_tax_wedge: float = 0.0       # Shelf-price effect of all VAT changes since t=0
+    recent_vat_changes: List[float] = field(default_factory=lambda: [0.0] * 12)
 
     # Real & Nominal Monthly Outputs, Gross Output, Value Added & Prices
     potential_gross_output_x: float = 0.0 # X_{j,t}^{pot} (Real potential gross output)
@@ -426,6 +429,9 @@ class FiscalState:
     water_infra_share_theta: float = 0.20     # \theta_{water,t} (Share of G_{infra,t}^{real} allocated to K_t^{water}, baseline 0.20)
     spend_energy_subsidies_bn: float = 0.4    # Real Energy Subsidies target
     spend_youth_hiring_bn: float = 0.3        # Real Youth Hiring Subsidies target
+    youth_hiring_reference_bn: float = 0.3    # Slow reference: hiring support moves the level of jobs
+    minimum_wage_reference_k: float = 1.134   # Slow reference for the real minimum wage
+    structural_collection_gap: float = 0.130  # Statutory tax that is never collected
     spend_public_admin_bn: float = 3.3        # Real Public Administration target (drives \Xi_t)
     spend_regional_transfers_bn: float = 6.6  # Real Financiacion Autonomica target
 
@@ -453,8 +459,8 @@ class FiscalState:
     # earlier 1.80/6.80 combination turned a routine 4%-of-GDP deficit into a
     # self-fulfilling 850bp crisis and a debt-deflation spiral in most seeds.
     spread_theta_1: float = 1.50              # \theta_1 (Debt/GDP weight)
-    spread_theta_2: float = 4.00              # \theta_2 (Expected Deficit/GDP weight)
-    spread_theta_3: float = 0.2036            # \theta_3 (Credibility weight, re-solved for Spread_0 = 65 bps)
+    spread_theta_2: float = 7.0              # \theta_2 (Expected Deficit/GDP weight)
+    spread_theta_3: float = 0.28052            # \theta_3 (Credibility weight, re-solved for Spread_0 = 65 bps)
     sovereign_spread_bps: float = 65.0        # Spread_t in basis points (65 bps at t=0)
     spread_max_bps: float = 850.0             # Spread_{max} = 850 bps
     gov_interest_rate_annual: float = 0.0315  # Spot marginal yield r_t^{gov} = i_t^{ECB} + Spread_t (3.15% at t=0)

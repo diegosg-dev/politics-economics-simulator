@@ -177,8 +177,8 @@ class TestPhase1HardLayer(unittest.TestCase):
             )
 
         offsets, _ = bridge.compute_clamped_offsets(current_month=5)
-        # Max cumulative clamp for SECTOR_5_RENT_INFLATION is 0.060 (6.0% annualized)
-        self.assertAlmostEqual(offsets[TargetVariable.SECTOR_5_RENT_INFLATION], 0.060, places=6)
+        # Twenty stacked laws cannot exceed the cumulative clamp (11% annualized)
+        self.assertAlmostEqual(offsets[TargetVariable.SECTOR_5_RENT_INFLATION], 0.110, places=6)
 
         # 3. Verify J_CURVE_24M temporal sign flip
         j_bridge = ClampedBridgeEngine()

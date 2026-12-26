@@ -7,6 +7,8 @@ requests, applies player commands and serializes Hard/Soft Layer snapshots.
 from __future__ import annotations
 from dataclasses import asdict
 from pathlib import Path
+import math
+import threading
 from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, PlainTextResponse
@@ -26,9 +28,10 @@ from src.hard_layer import (
     BUDGET_TAX_KEYS,
 )
 from src.game import Campaign
+from src.game.decisions import Desk
 from src.soft_layer.engine import PRIORITIES
 from src.soft_layer.state import ConversationTurn
-from src.soft_layer import BILL_CATALOG, BillState, MemoryEntry
+from src.soft_layer import BILL_CATALOG, MemoryEntry
 from src.web.data_catalog import CATALOG, catalog_payload, resolve_value
 from src.dmaster.dialogue import POSITIONS
 from src.dmaster import (
@@ -39,6 +42,8 @@ from src.dmaster import (
     LegislativeDraftingDesk,
 )
 from src.game.scenarios import apply_scenario
+from src.game.translator import translate
+from src.web.desk_api import build_router
 
 
 app = FastAPI(title="Mandate - Political Economy Campaign")
@@ -70,26 +75,31 @@ class SandboxSession:
     def __init__(self, seed: int = 42, enable_stochastic_shocks: bool = True) -> None:
         self.seed = seed
         self.enable_stochastic_shocks = enable_stochastic_shocks
-        self.campaign = Campaign(seed=seed, enable_stochastic_shocks=enable_stochastic_shocks)
+        self.campaign = Campaign(seed=seed, enable_stochastic_shocks=enable_stochastic_shocks, story=True)
         self.engine = self.campaign.hard
         self.politics = self.campaign.politics
         self.snapshots: List[Dict[str, Any]] = [self.serialize_state(self.engine.state)]
         self.political_snapshots: List[Dict[str, Any]] = [self.serialize_politics()]
 
-    def reset(self, seed: int = 42, enable_stochastic_shocks: bool = True, scenario: Optional[str] = None) -> None:
+    def reset(self, seed: int = 42, enable_stochastic_shocks: bool = True, scenario: Optional[str] = None,
+              story: bool = True) -> None:
         self.seed = seed
         self.enable_stochastic_shocks = enable_stochastic_shocks
-        self.campaign = Campaign(seed=seed, enable_stochastic_shocks=enable_stochastic_shocks)
+        self.campaign = Campaign(seed=seed, enable_stochastic_shocks=enable_stochastic_shocks, story=story and not scenario)
         if scenario:
             apply_scenario(self.campaign, scenario)
+            # The first crisis and the starting point must match the scenario.
+            self.campaign.desk = Desk(self.campaign, seed=seed, story=story)
         self.engine = self.campaign.hard
         self.politics = self.campaign.politics
         self.snapshots = [self.serialize_state(self.engine.state)]
         self.political_snapshots = [self.serialize_politics()]
 
-    def step(self, months: int = 1, stop_at_term: bool = False) -> None:
-        for _ in range(months):
+    def step(self, months: int = 1, stop_at_term: bool = False, stop_at_crisis: bool = False) -> None:
+        for done in range(months):
             if stop_at_term and self.politics.state.campaign_status != "ACTIVE":
+                break
+            if stop_at_crisis and done and self.campaign.desk.active is not None:
                 break
             st, _ = self.campaign.step_month()
             self.snapshots.append(self.serialize_state(st))
@@ -97,15 +107,19 @@ class SandboxSession:
 
     def serialize_politics(self) -> Dict[str, Any]:
         raw = asdict(self.politics.state)
+        for bill in raw["bills"]:
+            # Side effects stay unknown until somebody in the country notices them.
+            for key in ("hidden_payloads", "replaced_schedules", "lever_changes", "custom_payloads", "strengths", "mood"):
+                bill.pop(key, None)
         raw["vote_previews"] = {}
         for bill in self.politics.state.bills:
             if bill.status == "IN_PARLIAMENT":
                 vote = self.politics.preview_vote(bill)
-                raw["vote_previews"][bill.bill_id] = {**asdict(vote), "passes": vote.passes}
+                raw["vote_previews"][bill.bill_id] = {**asdict(vote), "passes": vote.passes, **self.politics.odds(vote, bill.territorial_pacts)}
         proposal = self.engine.state.budget.proposal
         if proposal and proposal.status in {"DRAFT", "SUBMITTED"}:
             vote = self.politics.preview_budget_vote(proposal, self.engine.state)
-            raw["budget_vote"] = {**asdict(vote), "passes": vote.passes}
+            raw["budget_vote"] = {**asdict(vote), "passes": vote.passes, **self.politics.odds(vote)}
         return raw
 
     def sync_current(self) -> None:
@@ -165,6 +179,7 @@ class SandboxSession:
             "history": self.snapshots,
             "politics": self.political_snapshots[-1],
             "political_history": self.political_snapshots,
+            "desk": self.campaign.desk.payload(),
             "priorities": PRIORITIES,
             "positions": POSITIONS,
             "bill_catalog": [
@@ -193,6 +208,7 @@ class SandboxSession:
                     "payload": s.payload.model_dump(),
                 }
                 for s in self.engine.bridge.active_schedules
+                if s.payload.source_agent not in {"Unseen_Consequence", "How_People_React"}
             ],
             "current_clamped_offsets": {k.value: v for k, v in current_offsets.items()},
             "emitted_clues": [
@@ -214,17 +230,22 @@ class SandboxSession:
 
 
 SESSION = SandboxSession(seed=42, enable_stochastic_shocks=True)
+# FastAPI runs these handlers in several threads, and a forecast copies the game.
+SESSION_LOCK = threading.RLock()
+app.include_router(build_router(lambda: SESSION, SESSION_LOCK))
 
 
 class StepRequest(BaseModel):
     months: int = 1
     stop_at_term: bool = False
+    stop_at_crisis: bool = False
 
 
 class ResetRequest(BaseModel):
     seed: int = 42
     enable_stochastic_shocks: bool = True
     scenario: Optional[str] = None
+    story: bool = True  # False plays the economy without crises on the desk
 
 
 class CustomBillRequest(BaseModel):
@@ -442,14 +463,16 @@ def get_state() -> Dict[str, Any]:
 def step_simulation(req: StepRequest) -> Dict[str, Any]:
     if req.months < 1 or req.months > 240:
         raise HTTPException(status_code=400, detail="Months must be between 1 and 240.")
-    SESSION.step(req.months, stop_at_term=req.stop_at_term)
-    return SESSION.get_full_payload()
+    with SESSION_LOCK:
+        SESSION.step(req.months, stop_at_term=req.stop_at_term, stop_at_crisis=req.stop_at_crisis)
+        return SESSION.get_full_payload()
 
 
 @app.post("/api/reset")
 def reset_simulation(req: ResetRequest) -> Dict[str, Any]:
-    SESSION.reset(seed=req.seed, enable_stochastic_shocks=req.enable_stochastic_shocks, scenario=req.scenario)
-    return SESSION.get_full_payload()
+    with SESSION_LOCK:
+        SESSION.reset(seed=req.seed, enable_stochastic_shocks=req.enable_stochastic_shocks, scenario=req.scenario, story=req.story)
+        return SESSION.get_full_payload()
 
 
 @app.get("/api/budget")
@@ -807,59 +830,19 @@ def analyze_custom_bill(req: CustomBillRequest) -> Dict[str, Any]:
 
 @app.post("/api/dmaster/bill/introduce")
 def introduce_custom_bill(req: CustomBillRequest) -> Dict[str, Any]:
-    analysis = LegislativeDraftingDesk.analyze_bill_text(
-        title=req.title,
-        text=req.text,
-        route=req.route.strip().lower(),
-        macro=SESSION.engine.state,
-        politics=SESSION.politics.state,
-    )
-    s = SESSION.politics.state
-    if s.political_capital < analysis.political_cost:
-        raise HTTPException(status_code=409, detail=f"Insufficient political capital: {analysis.political_cost:.1f} required.")
-
-    bill = BillState(
-        bill_id=f"bill-{SESSION.engine.state.month_tick + 1}-{SESSION.politics._bill_sequence + 1}",
-        definition_id="custom_bill",
-        title=analysis.title,
-        route=analysis.route,
-        introduced_month=SESSION.engine.state.month_tick,
-        vote_month=SESSION.engine.state.month_tick + (1 if analysis.route == "decree" else 3),
-        status="ENACTED" if analysis.route == "decree" else "IN_PARLIAMENT",
-        political_cost=analysis.political_cost,
-        controversy=analysis.controversy,
-        urgent_necessity=analysis.is_urgent_necessity,
-        court_challenge_month=(
-            SESSION.engine.state.month_tick + 7
-            if analysis.route == "decree" and analysis.constitutional_challenge_risk == "HIGH"
-            else None
-        ),
-        custom_payloads=analysis.payloads,
-        custom_alignment=analysis.bloc_alignment,
-    )
-    SESSION.politics._bill_sequence += 1
-    s.political_capital -= analysis.political_cost
-    s.bills.append(bill)
-    if analysis.route == "decree":
-        s.decrees_issued += 1
-        s.laws_enacted += 1
-        for payload in analysis.payloads:
-            SESSION.engine.bridge.register_payload(payload, current_month=SESSION.engine.state.month_tick + 1)
-        SESSION.politics._news(
-            "The Establishment Center-Left Daily",
-            f"Government enacts {analysis.title} via emergency decree",
-            analysis.summary,
-            "NEUTRAL",
-        )
-    else:
-        SESSION.politics._news(
-            "The Establishment Center-Left Daily",
-            f"Government tables {analysis.title} in Congress",
-            f"{analysis.summary} Floor vote scheduled for Month {bill.vote_month}.",
-        )
-    SESSION.politics._log(f"Introduced custom bill: {analysis.title}.")
-    SESSION.sync_current()
-    return SESSION.get_full_payload()
+    """Older entry point for a written bill. The desk does the work."""
+    route = "decree" if req.route.strip().lower() == "decree" else "bill"
+    with SESSION_LOCK:
+        desk = SESSION.campaign.desk
+        try:
+            draft = desk.fit(translate(f"{req.title}. {req.text}", desk.macro, desk.politics))
+            if req.title.strip() and draft.usable:
+                draft.title = req.title.strip()[:90]
+            desk.decide(draft, route)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        SESSION.sync_current()
+        return SESSION.get_full_payload()
 
 
 @app.post("/api/politics/bill/amend")
@@ -910,6 +893,12 @@ def chat_with_stakeholder(req: ConversationalMeetingRequest) -> Dict[str, Any]:
 
     if state is not SESSION.politics.state or state.month_tick != month:
         raise HTTPException(status_code=409, detail="The campaign changed. Please reopen the conversation.")
+    # A model plays the part; the size of what one conversation can change is ours.
+    for name, limit in (("trust_delta", 8.0), ("satisfaction_delta", 10.0), ("bloc_support_delta", 8.0)):
+        value = getattr(turn_output, name)
+        setattr(turn_output, name, max(-limit, min(limit, value)) if math.isfinite(value) else 0.0)
+    if turn_output.commitment_due_month is not None:
+        turn_output.commitment_due_month = max(month + 1, min(month + 24, turn_output.commitment_due_month))
     # Follow-ups can clarify a position but cannot farm goodwill or votes.
     follow_up = bool(actor.conversation and actor.conversation[-1].month == month)
     if follow_up:
@@ -988,6 +977,7 @@ def restore_campaign_bookmark(req: BookmarkRequest) -> Dict[str, Any]:
 @app.post("/api/levers")
 def update_levers(req: LeverUpdateRequest) -> Dict[str, Any]:
     st = SESSION.engine.state
+    untouched = st.clone()
     f = st.fiscal
     exo = st.exogenous
     exp = st.expectations
@@ -1182,6 +1172,7 @@ def update_levers(req: LeverUpdateRequest) -> Dict[str, Any]:
         if val is not None:
             st.sectors[sid].strike_disruption = float(max(0.0, min(0.35, val)))
 
+    SESSION.campaign.desk.mirror_edit(untouched)
     # A draft/submitted PGE tabs the changes currently set by the player.
     SESSION.engine.budget.sync_proposal(st)
     SESSION.sync_current()

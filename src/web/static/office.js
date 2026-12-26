@@ -32,7 +32,7 @@ const pages = {
     "Budget",
     "Review the October proposal ahead of the December vote. Approved spending takes effect in January.",
   ],
-  controls: ["Policy controls", ""],
+  controls: ["Laboratory", ""],
 };
 
 function toggleMenu(open) {
@@ -163,7 +163,7 @@ function renderOffice(data) {
       action(
         "scroll-text",
         "Review the draft budget",
-        `December projection · ${p.budget_vote.ayes} yes, ${p.budget_vote.nays} no`,
+        `If the vote were today · about ${p.budget_vote.ayes} yes, ${p.budget_vote.nays} no · ${inTen(p.budget_vote.chance).toLowerCase()}`,
         () => go("budget"),
       );
     for (const person of Object.values(p.stakeholders)) {
@@ -191,7 +191,7 @@ function renderOffice(data) {
         action(
           "gavel",
           bill.title,
-          `Vote in month ${bill.vote_month} · ${vote.ayes} yes, ${vote.nays} no, ${vote.abstentions} abstain`,
+          `Vote in month ${bill.vote_month} · about ${vote.ayes} yes, ${vote.nays} no, ${vote.abstentions} abstain · ${inTen(vote.chance).toLowerCase()}`,
           () => {
             selectedBillId = bill.bill_id;
             renderParliament(p);
@@ -261,6 +261,7 @@ function renderOffice(data) {
       `<p class="chosen">✓ ${escapeHtml(data.priorities[p.monthly_priority][0])} · completed</p>`,
     );
   el("exec-panel-press").classList.toggle("results", done);
+  renderDesk(data);
 }
 function chamber(p) {
   const blocs = Object.values(p.blocs);
@@ -327,7 +328,7 @@ function openDialog(kind) {
   if (kind === "help")
     dialog(
       "How to play",
-      `<p>You lead Unión Cívica, a centre-right minority government in Spain. Raíz Nacional backed your investiture but can oppose your bills. The cast, parties and governing agreement are fictional. At month 48, voters elect 350 deputies across 52 constituencies. Aim for 176 seats outright or build a majority with willing partners.</p><h3>Plan the month</h3><p>Choose one optional priority. Spend capital on meetings and bills. Some capital returns each month based on cohesion and legitimacy.</p><h3>Build a majority</h3><p>Follow a bill’s projected vote in Parliament. Ordinary bills and budgets pass when yes votes outnumber no votes. Your whip only influences UC on the selected bill. Regional deals can secure an abstention or support, but each costs 2 points of goodwill with Raíz Nacional. Honour consultations in People → History.</p><h3>Advance time</h3><p>Advance a month to resolve votes and update the economy. The figures beside each indicator compare it with last month. Fast forwarding skips decisions.</p>`,
+      `<p>You lead Unión Cívica, a centre-right minority government in Spain. The people and parties are fictional. In month 48 voters elect a new Congress.</p><h3>Say what you want</h3><p>Write a decision on your desk in your own words. The office turns it into measures, tells you what it could not do, and shows who will be for and against.</p><h3>Look ahead</h3><p>Before you decide, ask the ministry for a forecast. It gives a likely range, not an answer: about one time in five, reality lands outside it. Nobody can see side effects that nobody expects, and parties and judges can surprise you too.</p><h3>Choose how</h3><p>An order is quick but limited. A decree works at once, and Congress must confirm it next month. A bill takes three months and needs more yes than no votes. From October to December you can also put money and tax rates in the budget.</p><h3>Live with it</h3><p>Every month the desk shows what changed and how much of it is yours, measured against a Spain that never took the decision. Crises will not wait: if you ignore one, that has a price too.</p><h3>Political capital</h3><p>Decisions, meetings and crises spend it. It drifts back towards what your approval and your cabinet’s unity can support.</p><h3>AI model</h3><p>Connect a model on your desk to have your words read with judgement, the cast played live and the press written each month. The game also works without one.</p>`,
     );
   if (kind === "restart")
     dialog(
@@ -341,7 +342,7 @@ function openDialog(kind) {
     const remaining = p.election_month - p.month_tick;
     dialog(
       "Fast forward",
-      `<p>Votes, budget decisions and promises will resolve without a pause. You’ll skip the intervening monthly priorities.</p>` +
+      `<p>Votes and budgets resolve without you. Time stops when a new crisis reaches your desk.</p>` +
         [3, 6, 12, remaining]
           .filter((n) => n < remaining)
           .concat(remaining)
@@ -391,39 +392,44 @@ function openDialog(kind) {
     }
   }
 }
-async function stepMonths(months) {
+async function stepMonths(months, ignoring = false) {
   if (busy) return;
   const before = latestPayload.politics;
   if (before.campaign_status !== "ACTIVE") return openDialog("restart");
+  const crisis = latestPayload.desk.dilemma;
+  if (crisis && !ignoring)
+    return dialog(
+      crisis.title,
+      `<p>You have not answered this. If the month passes, people will take that as your answer.</p><button class="primary" onclick="go('desk')">Back to the desk</button> <button onclick="stepMonths(${months}, true)">Say nothing and go on</button>`,
+    );
   modal.close();
   const data = await campaignRequest(
     "/api/step",
-    { months, stop_at_term: true },
+    { months, stop_at_term: true, stop_at_crisis: true },
     null,
   );
   if (!data) return;
   const p = data.politics;
-  go(p.campaign_status === "ACTIVE" ? "briefing" : "press");
-  const changes = p.action_log.filter(
-    (t) => Number(t.match(/^M(\d+)/)?.[1]) > before.month_tick,
-  );
+  go(p.campaign_status === "ACTIVE" ? "desk" : "press");
+  narrateMonth();
   if (months > 1) {
-    const summary = metrics
-      .map(
-        ([field, name]) =>
-          name + " " + Math.round(before[field]) + " → " + Math.round(p[field]),
-      )
-      .join(" · ");
-    changes.unshift(summary);
-  }
-  if (!changes.length)
-    showPlayerNotice("Month " + p.month_tick + " briefing ready.");
-  if (changes.length)
+    const changes = p.action_log.filter(
+      (t) => Number(t.match(/^M(\d+)/)?.[1]) > before.month_tick,
+    );
+    changes.unshift(
+      metrics
+        .map(
+          ([field, name]) =>
+            name + " " + Math.round(before[field]) + " → " + Math.round(p[field]),
+        )
+        .join(" · "),
+    );
     dialog(
       "Month " + p.month_tick + " report",
       changes.map((t) => "<p>" + escapeHtml(t) + "</p>").join("") +
         '<button class="primary" onclick="modal.close()">Continue</button>',
     );
+  }
 }
 async function resetSim(e) {
   e.preventDefault();
@@ -440,7 +446,9 @@ async function resetSim(e) {
   );
   if (data) {
     resetPeople();
-    go("briefing");
+    desk.month = -1;
+    renderDesk(data);
+    go("desk");
   }
 }
 function showNewBill(data) {
@@ -463,20 +471,8 @@ function reviewBill(index, route) {
   };
 }
 function draftCustomBill() {
-  dialog(
-    "Draft legislation",
-    `<form><label>Bill title<input name="title" required></label><label>Provisions<textarea name="text" required rows="5"></textarea></label><label>Route<select name="route"><option value="ordinary">Ordinary bill · 3 months</option><option value="decree">Emergency decree · immediate</option></select></label><p>Political cost is calculated on submission.</p><button class="primary">Introduce legislation</button></form>`,
-  );
-  modal.querySelector("form").onsubmit = async (e) => {
-    e.preventDefault();
-    modal.close();
-    const data = await campaignRequest(
-      "/api/dmaster/bill/introduce",
-      Object.fromEntries(new FormData(e.target)),
-      "Legislation introduced.",
-    );
-    if (data) showNewBill(data);
-  };
+  go("desk");
+  el("composer-text").focus();
 }
 setBusy(true);
 fetchState()
@@ -503,7 +499,7 @@ function renderParties(p) {
     : "350 seats · fictional legislature";
   const vote = p.budget_vote;
   el("budget-votes").innerHTML = vote
-    ? `<b>Congress forecast · ${vote.ayes} yes, ${vote.nays} no, ${vote.abstentions} abstain</b><div class="vote-lines">${parties.map((b, i) => `<button onclick="openDelegation(${i})">${escapeHtml(b.short_name)} · ${vote.bloc_line[b.bloc_id]}</button>`).join("")}</div>`
+    ? `<b>If the vote were today · about ${vote.ayes} yes, ${vote.nays} no, ${vote.abstentions} abstain · ${inTen(vote.chance).toLowerCase()}</b><div class="vote-lines">${parties.map((b, i) => `<button onclick="openDelegation(${i})">${escapeHtml(b.short_name)} · ${vote.bloc_line[b.bloc_id]}</button>`).join("")}</div>`
     : "";
   el("party-directory").innerHTML = parties
     .map((b, index) => ({ b, index }))

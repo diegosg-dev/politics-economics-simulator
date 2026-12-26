@@ -78,7 +78,7 @@ class TestCongress(unittest.TestCase):
 
     def test_regional_abstention_flips_vote(self):
         client = TestClient(app)
-        client.post("/api/reset", json={"seed": 42, "enable_stochastic_shocks": False})
+        client.post("/api/reset", json={"seed": 42, "enable_stochastic_shocks": False, "story": False})
         p = client.post("/api/politics/bill", json={"definition_id": "housing_supply", "route": "ordinary"}).json()["politics"]
         key = p["bills"][0]["bill_id"]
         before = p["vote_previews"][key]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
@@ -20,6 +21,7 @@ class TestPoliticalEngine(unittest.TestCase):
         self.assertEqual(sum(bloc.seats for bloc in politics.blocs.values()), 350)
         self.assertGreaterEqual(len(BILL_CATALOG), 7)
 
+    @mock.patch("src.soft_layer.engine.VOTE_SWING", 0.0)  # Parties vote as counted
     def test_ordinary_bill_waits_three_months_then_uses_clamped_bridge(self) -> None:
         campaign = Campaign(enable_stochastic_shocks=False)
         initial_capital = campaign.politics.state.political_capital
@@ -46,6 +48,7 @@ class TestPoliticalEngine(unittest.TestCase):
         self.assertGreater(offsets[TargetVariable.WAGE_MODERATION_PACT], 0.0)
         self.assertEqual(len(campaign.hard.bridge.active_schedules), 2)
 
+    @mock.patch("src.soft_layer.engine.COURT_ANNULS", 1.0)
     def test_nonurgent_decree_is_annulled_and_schedules_are_revoked(self) -> None:
         campaign = Campaign(enable_stochastic_shocks=False)
         bill = campaign.politics.introduce_bill(

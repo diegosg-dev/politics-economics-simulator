@@ -99,9 +99,9 @@ IMPACT_TIER_MULTIPLIER: Dict[ImpactTier, float] = {
 # Maximum safe monthly delta per unit of ImpactTier (=1.0) and cumulative cap across all stacked laws
 # Tuple: (base_monthly_effect_at_tier_1, max_abs_cumulative_clamp)
 TARGET_VARIABLE_BOUNDS: Dict[TargetVariable, tuple[float, float]] = {
-    TargetVariable.SECTOR_5_RENT_INFLATION: (0.025, 0.060),          # Annualized rent inflation delta (+/- 6% max)
+    TargetVariable.SECTOR_5_RENT_INFLATION: (0.055, 0.110),          # Annualized rent inflation delta (+/- 11% max)
     TargetVariable.SECTOR_5_TO_6_TOURIST_DIVERSION: (0.035, 0.080),  # Share of housing diverted to tourist lets
-    TargetVariable.SECTOR_5_HOUSING_SUPPLY: (1.80, 4.50),            # Housing stock index delta
+    TargetVariable.SECTOR_5_HOUSING_SUPPLY: (3.60, 8.00),            # Housing stock index delta
     TargetVariable.REGIONAL_EXECUTION_MULTIPLIER: (0.12, 0.25),      # Delta to eta_{reg,t}
     TargetVariable.SHADOW_ECONOMY_PRESSURE: (0.025, 0.060),          # Delta to shadow labor share
     TargetVariable.TEMP_CONTRACT_SUBSTITUTION: (0.035, 0.080),       # Delta to temporary contract share
@@ -165,6 +165,7 @@ class ActivePolicySchedule(BaseModel):
     payload: ClampedPolicyPayload
     start_month: int
     clue_emitted: bool = False
+    strength: float = 1.0  # How well it works in practice. Set by the game, never by an agent.
 
 
 class ClampedBridgeEngine:
@@ -177,11 +178,11 @@ class ClampedBridgeEngine:
         self.active_schedules: List[ActivePolicySchedule] = []
         self.emitted_clues_history: List[tuple[int, DiegeticDiagnosticClue]] = []
 
-    def register_payload(self, payload: ClampedPolicyPayload, current_month: int) -> None:
+    def register_payload(self, payload: ClampedPolicyPayload, current_month: int, strength: float = 1.0) -> None:
         """Validates and registers a new ClampedPolicyPayload into the active schedule list."""
         validated = ClampedPolicyPayload.model_validate(payload)
         self.active_schedules.append(
-            ActivePolicySchedule(payload=validated, start_month=current_month)
+            ActivePolicySchedule(payload=validated, start_month=current_month, strength=strength)
         )
 
     def register_raw_json(self, raw_dict: dict, current_month: int) -> ClampedPolicyPayload:
@@ -230,7 +231,7 @@ class ClampedBridgeEngine:
             lag_w = compute_lag_weight(sched.payload.lag_archetype, elapsed)
             base_effect, _ = TARGET_VARIABLE_BOUNDS[tv]
 
-            raw_totals[tv] += tier_mult * lag_w * base_effect
+            raw_totals[tv] += tier_mult * lag_w * base_effect * sched.strength
 
             # Check if a diegetic diagnostic clue should be emitted on this tick
             clue = sched.payload.diegetic_diagnostic_clue

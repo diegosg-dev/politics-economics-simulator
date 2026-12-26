@@ -10,7 +10,7 @@ Download `Mandate-win-Setup.exe` from the [latest release](https://github.com/di
 
 Pushing or merging to `main` runs the tests and publishes a new release. The app checks for releases when it opens and every hour, downloads in the background, and installs when you close it. The new version replaces the old one.
 
-This repository is private, so the app reads releases using this PC's GitHub CLI login (`gh auth login`). No token is stored in the app. If an update check fails, the sidebar says so and `%LOCALAPPDATA%\MandateData\mandate.log` has the details.
+The app reads releases using this PC's GitHub CLI login (`gh auth login`) if there is one. A login is required only while the repository is private. No token is stored in the app. If an update check fails, the sidebar says so and `%LOCALAPPDATA%\MandateData\mandate.log` has the details.
 
 ## Develop
 
@@ -25,3 +25,7 @@ python -m pytest tests
 ```
 
 Design documents are in [docs](docs/README.md).
+
+## License
+
+Proprietary, all rights reserved. The source is visible but not open source; no use, copying, modification or distribution is allowed without written permission. See [LICENSE](LICENSE).

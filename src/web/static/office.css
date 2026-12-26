@@ -157,6 +157,17 @@ body[data-page="controls"] main,
   margin-top: auto;
   padding-top: 24px;
 }
+#app-version {
+  padding: 8px 10px 0;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+#app-version[hidden],
+#app-version [hidden] {
+  display: none;
+}
+
 #term {
   margin: 0 12px 14px;
   padding: 16px 0 23px;

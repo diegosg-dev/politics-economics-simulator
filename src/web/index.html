@@ -563,6 +563,7 @@
   </style>
   <link rel="stylesheet" href="/static/office.css">
   <link rel="stylesheet" href="/static/people.css">
+  <script src="/static/desktop.js" defer></script>
 </head>
 <body data-page="briefing">
   <nav id="rail" aria-label="Campaign">
@@ -583,6 +584,7 @@
       <div id="term"></div>
       <button onclick="openDialog('help')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#circle-help"/></svg>How to play</button>
       <button onclick="openDialog('restart')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#plus"/></svg>New campaign</button>
+      <div id="app-version" hidden><span></span><button hidden></button></div>
     </div>
   </nav>
   <button id="shade" aria-label="Close navigation" onclick="toggleMenu(false)"></button>

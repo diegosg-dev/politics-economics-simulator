@@ -1,0 +1,7 @@
+fastapi==0.168.5
+numpy==2.5.5
+pydantic==2.14.4
+pywebview==6.2.1
+uvicorn==0.58.0
+# Keep in step with the vpk version in .github/workflows/release.yml.
+velopack==1.2.161

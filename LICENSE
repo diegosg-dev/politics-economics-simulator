@@ -1,0 +1,36 @@
+MANDATE - PROPRIETARY LICENSE
+
+Copyright (c) 2026 Diego S. (github.com/diegosg-dev). All rights reserved.
+
+This repository is publicly visible, but it is not open source. "The Work"
+means everything in it and in its releases, including source code, game design,
+text, data, documentation, artwork and compiled applications, in every past
+and present version.
+
+1. NO LICENSE GRANTED. No permission is given, expressly or by implication, to
+   use, run, copy, modify, merge, publish, distribute, sublicense, sell, host,
+   or create derivative works of the Work, in whole or in part, for any
+   purpose, commercial or not, without prior written permission from the
+   copyright holder.
+
+2. NO MACHINE LEARNING USE. The Work may not be used to train, fine-tune or
+   evaluate machine learning models, or be included in any dataset, without
+   prior written permission from the copyright holder.
+
+3. GITHUB. The only exception to section 1 is the limited right to view and
+   fork the Work within GitHub that GitHub's Terms of Service require for
+   public repositories. It grants no other right.
+
+4. NO LATER WAIVER. Making the Work public, or later making it private, does
+   not waive any right or grant any license.
+
+5. THIRD-PARTY COMPONENTS. Third-party components remain under their own
+   licenses, and this license does not restrict rights those licenses give.
+   They include MathJax, DM Sans, Source Serif 4 and Lucide in src/web/static,
+   and the libraries bundled with the compiled application.
+
+6. NO WARRANTY. The Work is provided "as is", without warranty of any kind. To
+   the extent the law allows, the copyright holder is not liable for any claim
+   or damages arising from the Work.
+
+Nothing here limits rights that applicable law does not allow to be limited.

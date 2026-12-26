@@ -15,15 +15,29 @@
     :root {
       --bg-dark: #f6f5f0;
       --bg-panel: #ffffff;
-      --bg-card: #f0f3f0;
-      --border: #dce1dc;
+      --bg-card: #fafbf8;
+      --bg-card-hover: #f0f3f0;
+      --border: #dedfd8;
+      --border-strong: #c5cec7;
       --text-main: #182f31;
+      --text-strong: #122f2b;
       --text-muted: #62716e;
+      --text-faint: #93a09c;
       --accent: #176052;
-      --accent-hover: #176052;
+      --accent-hover: #114438;
+      --accent-soft: #e5f1ed;
+      --gold: #e5c27c;
+      --gold-dark: #bc9149;
+      --gold-deep: #93702f;
       --positive: #198059;
       --warning: #a66816;
       --danger: #b93c36;
+      --serif: Source, Georgia, serif;
+      --sans: DM, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "SF Mono", Consolas, Monaco, monospace;
+      --radius: 11px;
+      --radius-sm: 7px;
+      --shadow: 0 2px 3px rgba(41, 62, 48, 0.06), 0 1px 2px rgba(41, 62, 48, 0.04);
     }
     * {
       box-sizing: border-box;
@@ -31,14 +45,15 @@
       padding: 0;
     }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      font-family: var(--sans);
       background-color: var(--bg-dark);
       color: var(--text-main);
-      font-size: 13px;
-      line-height: 1.45;
+      font-size: 14px;
+      line-height: 1.55;
       min-height: 100vh;
       overflow-y: auto;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
     .badge {
       background: rgba(23,96,82, 0.15);
@@ -78,8 +93,18 @@
       background-color: #114438;
     }
     button.sm-btn {
-      padding: 3px 8px;
-      font-size: 11px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border-color: var(--border-strong);
+      background: var(--bg-panel);
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    button.sm-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-hover);
     }
     button.danger-btn {
       border-color: #7f1d1d;
@@ -202,38 +227,60 @@
     .main-area {
       display: flex;
       flex-direction: column;
-      padding: 16px 20px 60px 20px;
-      gap: 16px;
+      padding: 24px 28px 60px 28px;
+      gap: 20px;
       min-width: 0;
     }
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
     }
     .kpi-card {
       background-color: var(--bg-panel);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 10px 12px;
+      border-radius: var(--radius);
+      padding: 18px 20px 16px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+      transition: box-shadow 0.18s, border-color 0.18s;
+    }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--gold-dark), var(--gold));
+      opacity: 0.7;
+    }
+    .kpi-card:hover {
+      box-shadow: 0 4px 12px rgba(41, 62, 48, 0.1), 0 2px 4px rgba(41, 62, 48, 0.06);
+      border-color: var(--border-strong);
     }
     .kpi-label {
       font-size: 11px;
-      color: var(--text-muted);
+      font-weight: 700;
+      color: var(--text-faint);
       text-transform: uppercase;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.8px;
+      line-height: 1.4;
     }
     .kpi-value {
-      font-size: 18px;
+      font-size: 26px;
       font-weight: 700;
-      font-family: "Consolas", "Monaco", monospace;
-      margin-top: 2px;
-      color: #182f31;
+      font-family: var(--sans);
+      letter-spacing: -0.8px;
+      margin-top: 6px;
+      color: var(--text-strong);
+      line-height: 1.15;
     }
     .kpi-sub {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--text-muted);
-      margin-top: 3px;
+      margin-top: 6px;
+      line-height: 1.5;
+      font-weight: 450;
     }
 
     /* Expandable / Collapsible Main Dashboard Sections */
@@ -243,12 +290,13 @@
     details.panel-box {
       background-color: var(--bg-panel);
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: var(--radius);
       overflow: hidden;
+      box-shadow: var(--shadow);
     }
     details.panel-box > summary.panel-header {
       list-style: none;
-      padding: 10px 14px;
+      padding: 16px 22px;
       background-color: var(--bg-card);
       cursor: pointer;
       display: flex;
@@ -256,6 +304,10 @@
       align-items: center;
       gap: 12px;
       user-select: none;
+      transition: background-color 0.15s;
+    }
+    details.panel-box > summary.panel-header:hover {
+      background-color: var(--bg-card-hover);
     }
     details.panel-box > summary.panel-header::-webkit-details-marker {
       display: none;
@@ -266,33 +318,40 @@
     .panel-title-wrap {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
     .chevron {
       display: inline-block;
-      font-size: 12px;
-      color: var(--accent);
+      font-size: 13px;
+      color: var(--gold-dark);
       transition: transform 0.15s ease;
+      flex: none;
     }
     details.panel-box:not([open]) .chevron {
       transform: rotate(-90deg);
     }
     .panel-header h2 {
-      font-size: 13px;
+      font-family: var(--serif);
+      font-size: 20px;
       font-weight: 600;
-      color: #182f31;
+      letter-spacing: -0.4px;
+      color: var(--text-strong);
+      line-height: 1.25;
     }
     .panel-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
     .table-wrap {
       overflow-x: auto;
-      max-height: 340px;
+      max-height: 380px;
       overflow-y: auto;
       transition: max-height 0.2s ease;
     }
+    .table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+    .table-wrap::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+    .table-wrap::-webkit-scrollbar-track { background: transparent; }
     .table-wrap.expanded-height {
       max-height: none !important;
       overflow-y: visible;
@@ -300,64 +359,77 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 11.5px;
+      font-size: 12.5px;
     }
     th, td {
-      padding: 6px 9px;
+      padding: 10px 14px;
       text-align: right;
-      border-bottom: 1px solid #dce1dc;
-      font-family: "Consolas", "Monaco", monospace;
+      border-bottom: 1px solid #eef0eb;
+      font-family: var(--mono);
+      font-size: 12px;
       white-space: nowrap;
     }
     th {
-      background-color: #f0f3f0;
+      background-color: var(--bg-card);
       color: var(--text-muted);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      font-weight: 600;
+      font-family: var(--sans);
+      font-weight: 700;
       font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
       position: sticky;
       top: 0;
       z-index: 2;
+      border-bottom: 2px solid var(--gold-dark);
+      padding: 12px 14px;
     }
     th:first-child, td:first-child {
       text-align: left;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: var(--sans);
+      font-weight: 600;
+      color: var(--text-strong);
       position: sticky;
       left: 0;
       background-color: #ffffff;
       z-index: 1;
     }
     th:first-child {
-      background-color: #f0f3f0;
+      background-color: var(--bg-card);
       z-index: 3;
     }
+    tbody tr:nth-child(even) td { background-color: #fafbf8; }
+    tbody tr:nth-child(even) td:first-child { background-color: #fafbf8; }
     tr:hover td {
-      background-color: rgba(23,96,82, 0.07);
+      background-color: var(--accent-soft) !important;
     }
-    .pos { color: var(--positive); }
-    .warn { color: var(--warning); }
-    .neg { color: var(--danger); }
+    tr:hover td:first-child {
+      background-color: var(--accent-soft) !important;
+    }
+    .pos { color: var(--positive); font-weight: 600; }
+    .warn { color: var(--warning); font-weight: 600; }
+    .neg { color: var(--danger); font-weight: 600; }
     .clue-item {
-      padding: 8px 14px;
+      padding: 12px 18px;
       border-bottom: 1px solid var(--border);
-      font-size: 12px;
+      font-size: 13px;
     }
     .clue-item:last-child {
       border-bottom: none;
     }
     .clue-meta {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--accent);
       font-weight: 600;
-      margin-bottom: 2px;
+      margin-bottom: 3px;
     }
     .equation-banner {
-      background-color: #f0f3f0;
-      padding: 6px 14px;
+      background-color: var(--bg-card);
+      padding: 16px 22px;
       border-bottom: 1px solid var(--border);
-      font-family: "Consolas", "Monaco", monospace;
-      font-size: 11px;
-      color: #415451;
+      border-left: 3px solid var(--gold-dark);
+      font-size: 14px;
+      color: var(--text-main);
+      overflow-x: auto;
     }
 
     /* Executive workspace */
@@ -884,12 +956,12 @@
             <span class="chevron">▾</span>
             <h2>National indicators</h2>
           </div>
-          <span style="font-size:11px; color:var(--text-muted);" id="pop-summary-label">Total Population: 48.00M</span>
+          <span style="font-size:12px; color:var(--text-muted); font-weight:500;" id="pop-summary-label">Total Population: 48.00M</span>
         </summary>
-        <div style="padding: 12px;">
+        <div style="padding: 20px 22px;">
           <div class="kpi-grid">
             <div class="kpi-card">
-              <div class="kpi-label">Real / Nominal GDP (Y_t)</div>
+              <div class="kpi-label">Real / Nominal GDP</div>
               <div class="kpi-value" id="kpi-gdp">1440.0B €</div>
               <div class="kpi-sub" id="kpi-growth">Real Gr: +2.10% | Nom: 1440B</div>
             </div>
@@ -909,24 +981,24 @@
               <div class="kpi-sub" id="kpi-tax-pc">Tax/m: 550 € | Spend/m: 580 €</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Unemployment (U^{ST}, U^{LT}) & NAIRU</div>
+              <div class="kpi-label">Unemployment & NAIRU</div>
               <div class="kpi-value" id="kpi-unemp">11.5%</div>
-              <div class="kpi-sub" id="kpi-yunemp">U^{LT}: 38% | u*: 11.5% | ERTE: 0.00M</div>
+              <div class="kpi-sub" id="kpi-yunemp">LT: 38% | u*: 11.5% | ERTE: 0.00M</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">CPI (\pi_t) & Expectations (\mathbb{E}_t)</div>
+              <div class="kpi-label">CPI & Expectations</div>
               <div class="kpi-value" id="kpi-cpi">2.00%</div>
-              <div class="kpi-sub" id="kpi-sub-cpi">E_t[\pi]: 2.0% | Rent \Delta\ln R: 2.0%</div>
+              <div class="kpi-sub" id="kpi-sub-cpi">E[π]: 2.0% | Rent Δln R: 2.0%</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Spread (Spread_t) & Bank CAR/NPL</div>
+              <div class="kpi-label">Spread & Bank CAR/NPL</div>
               <div class="kpi-value" id="kpi-spread">65 bps</div>
-              <div class="kpi-sub" id="kpi-ecb">CAR: 12.5% | NPL: 3.4% | r̄^{debt}: 2.85%</div>
+              <div class="kpi-sub" id="kpi-ecb">CAR: 12.5% | NPL: 3.4% | r̄ debt: 2.85%</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Debt (B_t/Y_t), TCA_t & Wealth Gini</div>
+              <div class="kpi-label">Debt/GDP, TCA & Wealth Gini</div>
               <div class="kpi-value" id="kpi-debt">105.6%</div>
-              <div class="kpi-sub" id="kpi-deficit">TCA: 35.0B | Hucha: 22.0B | Gini^W: 0.585</div>
+              <div class="kpi-sub" id="kpi-deficit">TCA: 35.0B | Hucha: 22.0B | Gini W: 0.585</div>
             </div>
           </div>
         </div>
@@ -940,7 +1012,7 @@
             <h2>Monthly history</h2>
           </div>
           <div class="panel-actions" onclick="event.stopPropagation();">
-            <span style="font-size:11px; color:var(--text-muted);" id="history-count-label">1 Tick Recorded</span>
+            <span style="font-size:12px; color:var(--text-muted); font-weight:500;" id="history-count-label">1 Tick Recorded</span>
             <button class="sm-btn" onclick="toggleTableHeight('trajectory-table-wrap', this)">Expand Full Height</button>
           </div>
         </summary>
@@ -950,8 +1022,8 @@
               <tr>
                 <th>Tick</th>
                 <th>Pop (M)</th>
-                <th>Real Y_t</th>
-                <th>Nom Y_t</th>
+                <th>Real Y</th>
+                <th>Nom Y</th>
                 <th>Real GDP/Cap</th>
                 <th>Nom GDP/Cap</th>
                 <th>PC Gr%</th>
@@ -961,30 +1033,30 @@
                 <th>Real Gr%</th>
                 <th>Unemp%</th>
                 <th>Youth Un%</th>
-                <th>\theta_{shadow}</th>
-                <th>Wedge \tau_L</th>
-                <th>CPI \pi_t</th>
-                <th>E_t[\pi_{t+12}]</th>
-                <th>\Delta\ln P^{en}</th>
-                <th>\Delta\ln R^{rent}</th>
-                <th>HS_t</th>
-                <th>P_t^{oil}</th>
-                <th>\Omega_t^{clim}</th>
-                <th>i_t^{ECB}</th>
-                <th>Spread_t</th>
-                <th>r_t^{gov}</th>
-                <th>B_t (Bn)</th>
-                <th>B_t/Y_t</th>
-                <th>E_t[Def/Y]</th>
+                <th>θ shadow</th>
+                <th>Wedge τL</th>
+                <th>CPI π</th>
+                <th>E[π+12]</th>
+                <th>Δln P en</th>
+                <th>Δln R rent</th>
+                <th>HS</th>
+                <th>P oil</th>
+                <th>Ω clim</th>
+                <th>i ECB</th>
+                <th>Spread</th>
+                <th>r gov</th>
+                <th>B (Bn)</th>
+                <th>B/Y</th>
+                <th>E[Def/Y]</th>
                 <th>SS Bal</th>
                 <th>Hucha</th>
-                <th>f_t</th>
-                <th>M_t^{out}</th>
-                <th>M_t^{in}</th>
-                <th>H_t</th>
-                <th>\Xi_t</th>
-                <th>\eta_{reg}</th>
-                <th>Cred_t</th>
+                <th>f</th>
+                <th>M out</th>
+                <th>M in</th>
+                <th>H</th>
+                <th>Ξ</th>
+                <th>η reg</th>
+                <th>Cred</th>
                 <th>Poll%</th>
               </tr>
             </thead>
@@ -1016,10 +1088,10 @@
           <table>
             <thead>
               <tr>
-                <th>Cohort (c)</th>
-                <th>Pop_c (M)</th>
-                <th>MPC_c</th>
-                <th>\tau_{IRPF,c}</th>
+                <th>Cohort</th>
+                <th>Pop (M)</th>
+                <th>MPC</th>
+                <th>τ IRPF</th>
                 <th>Wage/Cap (m)</th>
                 <th>CapRent/Cap (m)</th>
                 <th>Transf/Cap (m)</th>
@@ -1028,19 +1100,19 @@
                 <th>YD/Cap (yr)</th>
                 <th>Cons/Cap (m)</th>
                 <th>Save/Cap (m)</th>
-                <th>r̄_{c,t}^{mort}</th>
-                <th>W_{c,t}^{fin} (Bn)</th>
-                <th>W_{c,t}^{house} (Bn)</th>
-                <th>D_{c,t} (Bn)</th>
-                <th>NW_{c,t} (Bn)</th>
+                <th>r̄ mort</th>
+                <th>W fin (Bn)</th>
+                <th>W house (Bn)</th>
+                <th>D (Bn)</th>
+                <th>NW (Bn)</th>
                 <th>Agg Wage (Bn)</th>
                 <th>Agg CapRent</th>
                 <th>Agg Transf</th>
                 <th>Agg DebtSvc</th>
-                <th>Agg YD_{c,t}</th>
-                <th>Agg C_{c,t}</th>
-                <th>Agg S_{c,t}</th>
-                <th>Cohort \pi_{c,t}</th>
+                <th>Agg YD</th>
+                <th>Agg C</th>
+                <th>Agg S</th>
+                <th>Cohort π</th>
                 <th>Real PC YD Idx</th>
                 <th>CIS App%</th>
               </tr>
@@ -1071,35 +1143,35 @@
           <table>
             <thead>
               <tr>
-                <th>Sector (j)</th>
-                <th>Y_{j,t}^{pot}</th>
-                <th>Actual Y_{j,t}</th>
+                <th>Sector</th>
+                <th>Y pot</th>
+                <th>Actual Y</th>
                 <th>Gap %</th>
-                <th>v_{j,t}</th>
-                <th>INV_{j,t}</th>
-                <th>BKL_{j,t}</th>
-                <th>Scarcity \psi</th>
+                <th>v</th>
+                <th>INV</th>
+                <th>BKL</th>
+                <th>Scarcity ψ</th>
                 <th>Out/Worker (yr)</th>
-                <th>W_{j,t} (€/m)</th>
-                <th>A_{j,t}^{eff}</th>
-                <th>K_{j,t}</th>
-                <th>D_{j,t}^{corp}</th>
-                <th>\delta_{bankrupt}</th>
-                <th>r_{j,t}^{corp}</th>
-                <th>H_{j,t}</th>
-                <th>\beta_{j,t}^{high}</th>
+                <th>W (€/m)</th>
+                <th>A eff</th>
+                <th>K</th>
+                <th>D corp</th>
+                <th>δ bankrupt</th>
+                <th>r corp</th>
+                <th>H</th>
+                <th>β high</th>
                 <th>Indef (M)</th>
                 <th>Temp (M)</th>
                 <th>ERTE (M)</th>
                 <th>Shadow (M)</th>
-                <th>\Delta\ln W_{j,t}</th>
-                <th>\Delta\ln A_{j,t}^{eff}</th>
-                <th>\tau_{VAT,j}</th>
-                <th>\pi_{j,t}</th>
-                <th>Cons C_j</th>
-                <th>Interm (A_{IO}Y)_j</th>
-                <th>Gov G_j</th>
-                <th>NX_{j,t}</th>
+                <th>Δln W</th>
+                <th>Δln A</th>
+                <th>τ VAT</th>
+                <th>π</th>
+                <th>Cons C</th>
+                <th>Interm (AIO Y)</th>
+                <th>Gov G</th>
+                <th>NX</th>
               </tr>
             </thead>
             <tbody id="sectors-tbody"></tbody>
@@ -1240,25 +1312,25 @@
           <table>
             <thead>
               <tr>
-                <th>Month m</th>
-                <th>\Omega_{paga,m}</th>
-                <th>\Omega_{tax,m}</th>
+                <th>Month</th>
+                <th>Ω paga</th>
+                <th>Ω tax</th>
                 <th>SS Payroll Rev</th>
                 <th>SS Pensions</th>
                 <th>SS Unemp+ERTE</th>
-                <th>SS Balance_t</th>
+                <th>SS Balance</th>
                 <th>La Hucha (Bn)</th>
                 <th>Budget tax (Struct)</th>
                 <th>Cash Tax (Seas)</th>
                 <th>Inherit Tax</th>
                 <th>Primary Spend</th>
-                <th>Primary Def_t</th>
+                <th>Primary Def</th>
                 <th>Interest Svc</th>
-                <th>Total Def_t</th>
-                <th>TCA_t (Bn)</th>
-                <th>B_t^{short} Letras</th>
-                <th>B_t^{long} bonds</th>
-                <th>r̄_t^{debt}</th>
+                <th>Total Def</th>
+                <th>TCA (Bn)</th>
+                <th>B short Letras</th>
+                <th>B long bonds</th>
+                <th>r̄ debt</th>
               </tr>
             </thead>
             <tbody id="fiscal-tbody"></tbody>
@@ -2016,18 +2088,18 @@
       document.getElementById("kpi-tax-pc").textContent = `Tax/Cap: ${Math.round(cur.per_capita_tax_revenue_monthly_eur)} €/m | Spend/Cap: ${Math.round(cur.per_capita_public_spending_monthly_eur)} €/m`;
 
       document.getElementById("kpi-unemp").textContent = `${(cur.unemployment_rate * 100).toFixed(2)}%`;
-      document.getElementById("kpi-yunemp").textContent = `U^{LT}: ${(cur.long_term_unemployment_share * 100).toFixed(0)}% | u*: ${(cur.nairu_unemployment_rate * 100).toFixed(1)}% | ERTE: ${cur.total_erte_furloughed_millions.toFixed(2)}M`;
+      document.getElementById("kpi-yunemp").textContent = `LT: ${(cur.long_term_unemployment_share * 100).toFixed(0)}% | u*: ${(cur.nairu_unemployment_rate * 100).toFixed(1)}% | ERTE: ${cur.total_erte_furloughed_millions.toFixed(2)}M`;
 
       document.getElementById("kpi-cpi").textContent = `${(cur.headline_cpi_annual * 100).toFixed(2)}%`;
-      document.getElementById("kpi-sub-cpi").textContent = `E_t[π]: ${(exp.expected_inflation_12m * 100).toFixed(2)}% | Δln R: ${(cur.delta_ln_rent * 100).toFixed(2)}%`;
+      document.getElementById("kpi-sub-cpi").textContent = `E[π]: ${(exp.expected_inflation_12m * 100).toFixed(2)}% | Δln R: ${(cur.delta_ln_rent * 100).toFixed(2)}%`;
 
       const spreadEl = document.getElementById("kpi-spread");
       spreadEl.textContent = `${f.sovereign_spread_bps.toFixed(0)} bps`;
       spreadEl.className = "kpi-value " + (f.sovereign_spread_bps > 350 ? "neg" : (f.sovereign_spread_bps > 200 ? "warn" : "pos"));
-      document.getElementById("kpi-ecb").textContent = `CAR: ${(cur.bank_car_ratio * 100).toFixed(1)}% | NPL: ${(cur.bank_npl_ratio * 100).toFixed(2)}% | r̄^{debt}: ${(f.avg_debt_coupon_rate * 100).toFixed(2)}%`;
+      document.getElementById("kpi-ecb").textContent = `CAR: ${(cur.bank_car_ratio * 100).toFixed(1)}% | NPL: ${(cur.bank_npl_ratio * 100).toFixed(2)}% | r̄ debt: ${(f.avg_debt_coupon_rate * 100).toFixed(2)}%`;
 
       document.getElementById("kpi-debt").textContent = `${(cur.debt_to_gdp_ratio * 100).toFixed(1)}%`;
-      document.getElementById("kpi-deficit").textContent = `TCA: ${f.treasury_cash_account_bn.toFixed(1)}B | Hucha: ${f.pension_reserve_fund_bn.toFixed(1)}B | Gini^W: ${cur.net_wealth_gini.toFixed(3)}`;
+      document.getElementById("kpi-deficit").textContent = `TCA: ${f.treasury_cash_account_bn.toFixed(1)}B | Hucha: ${f.pension_reserve_fund_bn.toFixed(1)}B | Gini W: ${cur.net_wealth_gini.toFixed(3)}`;
 
       // Full Trajectory Data Table (including Per-Capita columns)
       document.getElementById("history-count-label").textContent = `${data.history.length} Ticks Recorded`;

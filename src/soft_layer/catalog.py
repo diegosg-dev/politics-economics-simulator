@@ -48,7 +48,11 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
             EffectSpec(TargetVariable.WAGE_MODERATION_PACT, ImpactTier.MODERATE_INCREASE, LagArchetype.PERSISTENT),
             EffectSpec(TargetVariable.INSTITUTIONAL_CREDIBILITY, ImpactTier.MINOR_INCREASE, LagArchetype.RAMP_UP_3_TO_9M),
         ),
-        {"government_core": 14, "regional_allies": 10, "left_opposition": 12, "liberal_opposition": 8, "conservative_opposition": 2},
+        {
+            "government_core": 12, "social": 26, "common": 32, "national": -7, "basque_left": 14,
+            "horizon": 15, "galicia": 12, "basque": 10, "catalan": 10, "islands": 8,
+            "south": 7, "levant": 15, "navarre": 5, "neighbours": 19,
+        },
         ("industrial_unions", "service_unions", "employers"),
     ),
     "rent_cap": BillDefinition(
@@ -66,7 +70,11 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
                 (DiagnosticChannel.TECHNICAL_MINISTRY_MEMO, "Land Registry detects falling long-term lease renewals alongside new tourist licences.", 2),
             ),
         ),
-        {"government_core": 4, "regional_allies": 8, "left_opposition": 22, "liberal_opposition": -18, "conservative_opposition": -22},
+        {
+            "government_core": -24, "social": 30, "common": 34, "national": -32, "basque_left": 23,
+            "horizon": 24, "galicia": 18, "basque": -8, "catalan": -14, "islands": -8,
+            "south": 19, "levant": 18, "navarre": -12, "neighbours": 40,
+        },
         ("service_unions", "housing_movement"),
     ),
     "housing_supply": BillDefinition(
@@ -79,7 +87,11 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
             EffectSpec(TargetVariable.SECTOR_5_HOUSING_SUPPLY, ImpactTier.HIGH_INCREASE, LagArchetype.RAMP_UP_3_TO_9M),
             EffectSpec(TargetVariable.REGIONAL_EXECUTION_MULTIPLIER, ImpactTier.MINOR_INCREASE, LagArchetype.PERSISTENT),
         ),
-        {"government_core": 10, "regional_allies": 20, "left_opposition": 8, "liberal_opposition": 10, "conservative_opposition": 4},
+        {
+            "government_core": 10, "social": 10, "common": 12, "national": -9, "basque_left": 10,
+            "horizon": 12, "galicia": 13, "basque": 16, "catalan": 10, "islands": 15,
+            "south": 8, "levant": 12, "navarre": 8, "neighbours": 7,
+        },
         ("regional_baron", "housing_movement", "infra_ceo"),
     ),
     "tech_compact": BillDefinition(
@@ -92,7 +104,11 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
             EffectSpec(TargetVariable.SECTOR_4_TFP_GROWTH, ImpactTier.MODERATE_INCREASE, LagArchetype.J_CURVE_24M),
             EffectSpec(TargetVariable.PRIVATE_CAPEX_CONFIDENCE, ImpactTier.MINOR_INCREASE, LagArchetype.RAMP_UP_3_TO_9M),
         ),
-        {"government_core": 10, "regional_allies": 4, "left_opposition": -4, "liberal_opposition": 18, "conservative_opposition": 14},
+        {
+            "government_core": 10, "social": -8, "common": -6, "national": 9, "basque_left": 0,
+            "horizon": -4, "galicia": 2, "basque": 12, "catalan": 12, "islands": 6,
+            "south": 0, "levant": 9, "navarre": 7, "neighbours": -10,
+        },
         ("tech_ceo", "economy_minister", "employers"),
     ),
     "fiscal_compact": BillDefinition(
@@ -105,7 +121,11 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
             EffectSpec(TargetVariable.EXPECTED_DEFICIT_NUDGE, ImpactTier.MODERATE_DECREASE, LagArchetype.PERSISTENT),
             EffectSpec(TargetVariable.INSTITUTIONAL_CREDIBILITY, ImpactTier.MODERATE_INCREASE, LagArchetype.RAMP_UP_3_TO_9M),
         ),
-        {"government_core": -4, "regional_allies": -10, "left_opposition": -24, "liberal_opposition": 22, "conservative_opposition": 24},
+        {
+            "government_core": 14, "social": -18, "common": -24, "national": 14, "basque_left": -20,
+            "horizon": -12, "galicia": -12, "basque": 6, "catalan": 9, "islands": 0,
+            "south": -8, "levant": -5, "navarre": 9, "neighbours": -14,
+        },
         ("technocrat_baron", "economy_minister", "bank_chair", "brussels"),
     ),
     "energy_relief": BillDefinition(
@@ -118,7 +138,11 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
             EffectSpec(TargetVariable.EXPECTED_INFLATION_NUDGE, ImpactTier.MINOR_DECREASE, LagArchetype.IMMEDIATE_DECAY_12M),
             EffectSpec(TargetVariable.EXPECTED_DEFICIT_NUDGE, ImpactTier.MINOR_INCREASE, LagArchetype.IMMEDIATE_DECAY_12M),
         ),
-        {"government_core": 14, "regional_allies": 16, "left_opposition": 14, "liberal_opposition": -4, "conservative_opposition": -10},
+        {
+            "government_core": 14, "social": 19, "common": 26, "national": 4, "basque_left": 14,
+            "horizon": 12, "galicia": 15, "basque": 8, "catalan": 3, "islands": 18,
+            "south": 18, "levant": 12, "navarre": 7, "neighbours": 23,
+        },
         ("regional_baron", "pensioners", "service_unions"),
     ),
     "inspection_reform": BillDefinition(
@@ -132,7 +156,11 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
             EffectSpec(TargetVariable.SHADOW_ECONOMY_PRESSURE, ImpactTier.MODERATE_DECREASE, LagArchetype.PERSISTENT),
             EffectSpec(TargetVariable.TEMP_CONTRACT_SUBSTITUTION, ImpactTier.MINOR_DECREASE, LagArchetype.PERSISTENT),
         ),
-        {"government_core": 12, "regional_allies": 4, "left_opposition": 18, "liberal_opposition": -2, "conservative_opposition": -12},
+        {
+            "government_core": 0, "social": 12, "common": 29, "national": -17, "basque_left": 16,
+            "horizon": 12, "galicia": 12, "basque": -4, "catalan": -9, "islands": 4,
+            "south": 15, "levant": 15, "navarre": 0, "neighbours": 18,
+        },
         ("labour_minister", "industrial_unions", "service_unions"),
     ),
     "pension_sustainability": BillDefinition(
@@ -145,7 +173,11 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
             EffectSpec(TargetVariable.EXPECTED_DEFICIT_NUDGE, ImpactTier.MODERATE_DECREASE, LagArchetype.PERSISTENT),
             EffectSpec(TargetVariable.INSTITUTIONAL_CREDIBILITY, ImpactTier.MINOR_INCREASE, LagArchetype.RAMP_UP_3_TO_9M),
         ),
-        {"government_core": -6, "regional_allies": -4, "left_opposition": -25, "liberal_opposition": 24, "conservative_opposition": 20},
+        {
+            "government_core": 8, "social": -18, "common": -25, "national": -4, "basque_left": -22,
+            "horizon": -12, "galicia": -12, "basque": 4, "catalan": 8, "islands": -2,
+            "south": -8, "levant": -2, "navarre": 7, "neighbours": -17,
+        },
         ("economy_minister", "technocrat_baron", "brussels"),
     ),
     "green_grid_acceleration": BillDefinition(
@@ -158,7 +190,11 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
             EffectSpec(TargetVariable.PRIVATE_CAPEX_CONFIDENCE, ImpactTier.MODERATE_INCREASE, LagArchetype.RAMP_UP_3_TO_9M),
             EffectSpec(TargetVariable.SECTOR_3_EXPORT_COMPETITIVENESS, ImpactTier.MINOR_INCREASE, LagArchetype.PERSISTENT),
         ),
-        {"government_core": 12, "regional_allies": 10, "left_opposition": 10, "liberal_opposition": 14, "conservative_opposition": 6},
+        {
+            "government_core": 12, "social": 12, "common": 10, "national": -10, "basque_left": 6,
+            "horizon": 3, "galicia": -7, "basque": 11, "catalan": 8, "islands": 14,
+            "south": 5, "levant": 15, "navarre": 6, "neighbours": 3,
+        },
         ("infra_ceo", "employers", "technocrat_baron"),
     ),
 }
@@ -166,39 +202,71 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
 
 def create_initial_political_state() -> PoliticalState:
     state = PoliticalState()
-    state.blocs = {
-        "government_core": ParliamentaryBloc("government_core", "Government Social Democrats", "GOV", 132, True, 0.97, 74.0, color="#e85d75"),
-        "regional_allies": ParliamentaryBloc("regional_allies", "Regional Parliamentary Allies", "REG", 38, True, 0.90, 55.0, color="#e7b44a"),
-        "left_opposition": ParliamentaryBloc("left_opposition", "Left Opposition", "LEFT", 25, False, 0.95, 43.0, color="#a678de"),
-        "liberal_opposition": ParliamentaryBloc("liberal_opposition", "Liberal Centre", "LIB", 89, False, 0.93, 38.0, color="#4fc3a1"),
-        "conservative_opposition": ParliamentaryBloc("conservative_opposition", "Conservative Opposition", "CON", 66, False, 0.97, 22.0, color="#5b8def"),
-    }
+    # Fictional legislature. Cabinet membership is distinct from outside support.
+    parties = [
+        ParliamentaryBloc("neighbours", "Barrio en Pie", "BeP", 1, False, 1, 21, color="#81355a"),
+        ParliamentaryBloc("common", "Plaza Común", "PC", 10, False, .98, 29, color="#bc397a"),
+        ParliamentaryBloc("social", "Alianza Social", "AS", 117, False, .99, 32, color="#d83c40"),
+        ParliamentaryBloc("south", "Sur Abierto", "Sur", 4, False, 1, 33, color="#ce6754",
+                          territory="Andalusia", negotiator="south_whip", demand="Bring Andalusian farm workers into the hearings"),
+        ParliamentaryBloc("basque_left", "Herri Sarea", "HS", 7, False, 1, 28, color="#799923",
+                          territory="Basque Country & Navarre", negotiator="basque_left_whip", demand="Include municipal housing and care services in implementation talks"),
+        ParliamentaryBloc("horizon", "Horitzó Català", "HC", 11, False, .99, 33, color="#d99718",
+                          territory="Catalonia", negotiator="horizon_whip", demand="Give the Generalitat a seat on the implementation committee"),
+        ParliamentaryBloc("galicia", "Galicia Viva", "GV", 2, False, 1, 38, color="#56a8d7",
+                          territory="Galicia", negotiator="galicia_whip", demand="Publish a separate impact assessment for rural Galicia"),
+        ParliamentaryBloc("levant", "Llevant Verd", "LV", 2, False, 1, 37, color="#ec8439",
+                          territory="Valencian Community", negotiator="levant_whip", demand="Give Valencian municipalities a formal review of water and land use"),
+        ParliamentaryBloc("basque", "Euskal Bidea", "EB", 3, False, 1, 47, color="#11745b",
+                          territory="Basque Country", negotiator="regional_baron", demand="Review the bill with the Basque treasury under the Concierto Económico"),
+        ParliamentaryBloc("catalan", "Pacte Català", "PaC", 5, False, 1, 41, color="#159d9e",
+                          territory="Catalonia", negotiator="catalan_whip", demand="Negotiate the timetable bilaterally with the Generalitat"),
+        ParliamentaryBloc("islands", "Voz Insular", "VI", 2, False, 1, 51, color="#8270a9",
+                          territory="Canary Islands", negotiator="islands_whip", demand="Review the extra cost of delivering services on the islands"),
+        ParliamentaryBloc("navarre", "Fuero Navarro", "FN", 1, False, 1, 60, color="#35496f",
+                          territory="Navarre", negotiator="navarre_whip", demand="Consult the Parliament of Navarre on its fiscal powers"),
+        ParliamentaryBloc("government_core", "Unión Cívica", "UC", 133, True, .99, 76, color="#226ac0"),
+        ParliamentaryBloc("national", "Raíz Nacional", "RN", 52, False, .99, 56, color="#539a34",
+                          confidence_partner=True),
+    ]
+    state.blocs = {party.bloc_id: party for party in parties}
     roster = [
         ("chief_staff", "Elena Navarro", "Chief of Staff", "Executive", 0.35, 0.03, ["Institutional continuity"], "government_core", False, None),
-        ("economy_minister", "Martín Vidal", "Economy & Finance Minister", "Fiscal Technocrats", 0.42, 0.08, ["Deficit below 3%", "No unfunded permanent commitments"], "government_core", True, "economy"),
-        ("labour_minister", "Lucía Ferrer", "Labour & Social Security Minister", "Old Guard Labour", 0.36, 0.08, ["Pension indexation", "Permanent-contract protection"], "government_core", True, "labour"),
-        ("welfare_minister", "Sofía León", "Health & Education Minister", "Old Guard Labour", 0.30, 0.06, ["Real health and education budgets"], "government_core", True, "welfare"),
-        ("interior_minister", "Álvaro Santos", "Interior & Administration Minister", "Fiscal Technocrats", 0.28, 0.10, ["State capacity", "Constitutional legality"], "government_core", True, "interior"),
-        ("technocrat_baron", "Ignacio Rovira", "Fiscal Technocrat Whip", "Fiscal Technocrats", 0.48, 0.15, ["Credible fiscal path"], "government_core", False, None),
-        ("oldguard_baron", "Carmen Molina", "Old-Guard Parliamentary Baron", "Old Guard Labour", 0.48, 0.17, ["No pension cuts", "No labour deregulation"], "government_core", False, None),
-        ("regional_baron", "Jon Aguirre", "Regional & Populist Baron", "Regional Barons", 0.55, 0.19, ["Regional transfers", "Territorial infrastructure"], "regional_allies", False, None),
-        ("industrial_unions", "Marcos Ortega", "Industrial & Public Union Leader", "Labour", 0.42, 0.10, ["Real wages", "Permanent contracts"], "left_opposition", False, None),
-        ("service_unions", "Nadia Beltrán", "Precariat & Service Union Leader", "Labour", 0.30, 0.12, ["Youth unemployment", "Rent burden"], "left_opposition", False, None),
-        ("employers", "Rafael Quesada", "Employers' Confederation President", "Business", 0.45, 0.10, ["Labour-cost predictability", "Regulatory certainty"], "liberal_opposition", False, None),
-        ("infra_ceo", "Paula Sanz", "Infrastructure & Renewables CEO", "Business", 0.28, 0.08, ["Public works pipeline", "Planning certainty"], "liberal_opposition", False, None),
-        ("retail_ceo", "Hugo Miranda", "Retail & Logistics Magnate", "Business", 0.30, 0.12, ["Consumer demand", "No windfall taxation"], "conservative_opposition", False, None),
-        ("bank_chair", "Beatriz Cifuentes", "Domestic Bank Chair", "Finance", 0.50, 0.14, ["Bank capital", "Orderly sovereign market"], "conservative_opposition", False, None),
-        ("tech_ceo", "Daniel Costa", "Telecom & Technology CEO", "Business", 0.27, 0.08, ["R&D incentives", "High-skill migration"], "liberal_opposition", False, None),
-        ("brussels", "Claire Dubois", "European Commission Representative", "Eurozone", 0.52, 0.04, ["Deficit rules", "Structural reforms"], "liberal_opposition", False, None),
+        ("economy_minister", "Martín Vidal", "Economy & Finance Minister", "UC · Fiscal wing", 0.42, 0.08, ["Deficit below 3%", "No unfunded permanent commitments"], "government_core", True, "economy"),
+        ("labour_minister", "Lucía Ferrer", "Deputy PM and Labour Minister", "UC · Social wing", 0.36, 0.08, ["Pension indexation", "Permanent-contract protection"], "government_core", True, "labour"),
+        ("welfare_minister", "Sofía León", "Health & Education Minister", "UC · Social wing", 0.30, 0.06, ["Real health and education budgets"], "government_core", True, "welfare"),
+        ("interior_minister", "Álvaro Santos", "Interior & Administration Minister", "UC · Fiscal wing", 0.28, 0.10, ["State capacity", "Constitutional legality"], "government_core", True, "interior"),
+        ("technocrat_baron", "Ignacio Rovira", "UC parliamentary whip", "UC · Fiscal wing", 0.48, 0.15, ["Credible fiscal path"], "government_core", False, None),
+        ("oldguard_baron", "Carmen Molina", "UC parliamentary veteran", "UC · Social wing", 0.48, 0.17, ["Contributory pensions", "Small business payrolls"], "government_core", False, None),
+        ("regional_baron", "Jon Aguirre", "Euskal Bidea spokesperson in Congress", "Euskal Bidea", 0.55, 0.19, ["Basque fiscal autonomy", "Regional transfers"], "basque", False, None),
+        ("horizon_whip", "Laia Soler", "Horitzó spokesperson in Congress", "Horitzó", .51, .12, ["Catalan public services", "Rodalies commuter rail"], "horizon", False, None),
+        ("catalan_whip", "Pau Serra", "Pacte parliamentary negotiator", "Pacte", .53, .21, ["Bilateral negotiations", "Catalan fiscal powers"], "catalan", False, None),
+        ("basque_left_whip", "Ane Larrea", "Herri Sarea spokesperson in Congress", "Herri Sarea", .46, .10, ["Public housing", "Municipal autonomy"], "basque_left", False, None),
+        ("galicia_whip", "Uxía Castro", "Galicia Viva parliamentary negotiator", "Galicia Viva", .32, .12, ["Rural services", "Galician rail links"], "galicia", False, None),
+        ("islands_whip", "Marta Cabrera", "Canary Islands delegate", "Voz Insular", .30, .08, ["Island transport costs", "Canary economic and fiscal regime"], "islands", False, None),
+        ("national_whip", "Rodrigo Valdés", "Raíz Nacional parliamentary whip", "Raíz Nacional", .40, .19, ["Central government powers", "Lower taxes"], "national", False, None),
+        ("south_whip", "Rocío Montes", "Andalusian spokesperson", "Sur Abierto", .32, .12, ["Seasonal workers", "Rural healthcare"], "south", False, None),
+        ("levant_whip", "Vicent Riera", "Valencian delegate", "Llevant Verd", .32, .12, ["Water policy", "Regional investment"], "levant", False, None),
+        ("navarre_whip", "Inés Arrieta", "Navarre delegate", "Fuero Navarro", .30, .08, ["Fiscal charter", "Local infrastructure"], "navarre", False, None),
+        ("common_whip", "Clara Robles", "Left parliamentary spokesperson", "Plaza Común", .42, .12, ["Collective bargaining", "Public housing"], "common", False, None),
+        ("neighbours_whip", "Óscar Valle", "Independent urban left deputy", "Barrio en Pie", .20, .14, ["Evictions", "Tenant rights"], "neighbours", False, None),
+        ("industrial_unions", "Marcos Ortega", "Industrial & Public Union Leader", "Labour", 0.42, 0.10, ["Real wages", "Permanent contracts"], None, False, None),
+        ("service_unions", "Nadia Beltrán", "Precariat & Service Union Leader", "Labour", 0.30, 0.12, ["Youth unemployment", "Rent burden"], None, False, None),
+        ("employers", "Rafael Quesada", "Employers' Confederation President", "Business", 0.45, 0.10, ["Labour-cost predictability", "Regulatory certainty"], None, False, None),
+        ("infra_ceo", "Paula Sanz", "Infrastructure & Renewables CEO", "Business", 0.28, 0.08, ["Public works pipeline", "Planning certainty"], None, False, None),
+        ("retail_ceo", "Hugo Miranda", "Retail & Logistics Magnate", "Business", 0.30, 0.12, ["Consumer demand", "No windfall taxation"], None, False, None),
+        ("bank_chair", "Beatriz Cifuentes", "Domestic Bank Chair", "Finance", 0.50, 0.14, ["Bank capital", "Orderly sovereign market"], None, False, None),
+        ("tech_ceo", "Daniel Costa", "Telecom & Technology CEO", "Business", 0.27, 0.08, ["R&D incentives", "High-skill migration"], None, False, None),
+        ("brussels", "Claire Dubois", "European Commission Representative", "Eurozone", 0.52, 0.04, ["Deficit rules", "Structural reforms"], None, False, None),
         ("central_banker", "Henrik Weiss", "Supranational Central Banker", "Eurozone", 0.58, 0.02, ["Price stability", "Central-bank independence"], None, False, None),
         ("us_envoy", "Elizabeth Ward", "United States Ambassador", "Diplomatic", 0.20, 0.04, ["Digital taxation", "Defence commitments"], None, False, None),
-        ("core_envoy", "Matthias Keller", "Franco-German Core Ambassador", "Diplomatic", 0.24, 0.04, ["Fiscal orthodoxy", "Auto supply chains"], "conservative_opposition", False, None),
+        ("core_envoy", "Matthias Keller", "Franco-German Core Ambassador", "Diplomatic", 0.24, 0.04, ["Fiscal orthodoxy", "Auto supply chains"], None, False, None),
         ("china_envoy", "Li Wei", "Chinese Ambassador", "Diplomatic", 0.22, 0.05, ["Port investment", "Market access"], None, False, None),
-        ("south_envoy", "Samira El Mansouri", "North African & LatAm Envoy", "Diplomatic", 0.24, 0.05, ["Migration cooperation", "Agricultural trade"], "regional_allies", False, None),
+        ("south_envoy", "Samira El Mansouri", "North African & LatAm Envoy", "Diplomatic", 0.24, 0.05, ["Migration cooperation", "Agricultural trade"], None, False, None),
         ("court_president", "Teresa Ibáñez", "Constitutional Court President", "Institution", 0.60, 0.01, ["Urgent necessity for decrees", "Separation of powers"], None, False, None),
-        ("pensioners", "Antonio Ruiz", "Retirees' Movement Leader", "Civil Society", 0.30, 0.07, ["CPI-indexed pensions", "Healthcare access"], "left_opposition", False, None),
-        ("housing_movement", "Irene Vargas", "Youth Housing Union Leader", "Civil Society", 0.28, 0.09, ["Rent burden", "Long-term housing supply"], "left_opposition", False, None),
-        ("opposition_leader", "Javier de la Cruz", "Opposition Leader", "Opposition", 0.52, 0.22, ["Government accountability"], "conservative_opposition", False, None),
+        ("pensioners", "Antonio Ruiz", "Retirees' Movement Leader", "Civil Society", 0.30, 0.07, ["CPI-indexed pensions", "Healthcare access"], None, False, None),
+        ("housing_movement", "Irene Vargas", "Youth Housing Union Leader", "Civil Society", 0.28, 0.09, ["Rent burden", "Long-term housing supply"], None, False, None),
+        ("opposition_leader", "Javier de la Cruz", "Leader of the opposition", "Alianza Social", 0.52, 0.22, ["Government accountability", "Regional funding parity"], "social", False, None),
     ]
     for sid, name, role, faction, leverage, leak, red_lines, bloc, is_min, portfolio in roster:
         state.stakeholders[sid] = StakeholderState(
@@ -214,8 +282,8 @@ def create_initial_political_state() -> PoliticalState:
             ministry_portfolio=portfolio,
         )
     state.briefing = [
-        "The legislature is open. Build a coalition before committing scarce political capital.",
-        "The economic team reports a stable baseline, but debt and generational pressures leave little room for error.",
+        "Unión Cívica governs alone with 133 seats. Raíz Nacional backed your investiture with 52 votes but refused cabinet posts.",
+        "Javier de la Cruz leads the 117-seat Alianza Social. He will negotiate on wages and housing if the unions have a seat at the table.",
     ]
     return state
 

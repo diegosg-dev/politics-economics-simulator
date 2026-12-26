@@ -1,6 +1,6 @@
 """
 Phase 1: Headless Hard Layer Equilibrium Sandbox & Clamped Deterministic Bridge
-The Constrained Executive (v2.0) - Eurozone Member State (Spain Archetype)
+Mandate (v2.0) - Eurozone Member State (Spain Archetype)
 """
 
 from .state import (

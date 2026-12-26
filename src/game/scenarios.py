@@ -5,7 +5,7 @@ Scenarios:
 1. baseline_consensus: The Fragile Majority (Tick-0 balanced growth path).
 2. stagflation_energy_shock: The Autumn Energy Shock (Oil spike, high inflation, rising interest rates).
 3. sovereign_spread_crisis: On the Brink of the Troika (High debt, 440 bps spread, prorogued budget).
-4. fragmented_cortes: The Minority Parliament (118 government seats, high censure risk).
+4. fragmented_cortes: The Minority Parliament (118 UC seats, high censure risk).
 """
 
 from __future__ import annotations
@@ -61,16 +61,14 @@ def apply_scenario(campaign: Campaign, scenario_id: str) -> None:
     elif scenario_id == "fragmented_cortes":
         # Narrow coalition
         pol.blocs["government_core"].seats = 118
-        pol.blocs["regional_allies"].seats = 42
-        pol.blocs["left_opposition"].seats = 35
-        pol.blocs["liberal_opposition"].seats = 85
-        pol.blocs["conservative_opposition"].seats = 70
+        pol.blocs["social"].seats = 126
+        pol.blocs["common"].seats = 16
         pol.government_cohesion = 48.0
         pol.political_capital = 50.0
         politics._news(
             "The Parliamentary Wire",
-            "Fragmented Cortes opens session with government holding only 118 seats",
-            "Passing any legislation will require multi-party negotiations across regional and left blocs.",
+            "Fragmented Cortes opens session with Unión Cívica holding 118 seats",
+            "Even with all 52 votes from Raíz Nacional, you need regional votes or abstentions.",
             "NEUTRAL",
         )
 

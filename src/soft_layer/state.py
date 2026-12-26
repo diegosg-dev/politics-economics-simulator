@@ -24,6 +24,14 @@ class MemoryEntry:
 
 
 @dataclass
+class ConversationTurn:
+    month: int
+    message: str
+    reply: str
+    leaked: bool = False
+
+
+@dataclass
 class StakeholderState:
     stakeholder_id: str
     name: str
@@ -39,6 +47,7 @@ class StakeholderState:
     last_contacted_month: int = 0
     is_minister: bool = False
     ministry_portfolio: Optional[str] = None
+    conversation: List[ConversationTurn] = field(default_factory=list)
 
 
 @dataclass
@@ -52,6 +61,10 @@ class ParliamentaryBloc:
     support: float = 50.0
     lobbying_bonus: float = 0.0
     color: str = "#94a3b8"
+    confidence_partner: bool = False
+    territory: str = ""
+    negotiator: str = ""
+    demand: str = ""
 
 
 @dataclass
@@ -59,12 +72,14 @@ class VoteBreakdown:
     ayes: int = 0
     nays: int = 0
     abstentions: int = 0
+    bloc_line: Dict[str, str] = field(default_factory=dict)
+    bloc_abstentions: Dict[str, int] = field(default_factory=dict)
     bloc_ayes: Dict[str, int] = field(default_factory=dict)
     bloc_support: Dict[str, float] = field(default_factory=dict)
 
     @property
     def passes(self) -> bool:
-        return self.ayes >= 176
+        return self.ayes > self.nays
 
 
 @dataclass
@@ -83,6 +98,8 @@ class BillState:
     result: Optional[VoteBreakdown] = None
     whip_used: bool = False
     amendments: List[str] = field(default_factory=list)
+    territorial_pacts: List[str] = field(default_factory=list)
+    custom_alignment: Dict[str, float] = field(default_factory=dict)
     custom_payloads: Optional[List[Any]] = None
 
 
@@ -113,6 +130,7 @@ class ElectionResult:
     seats: Dict[str, int]
     government_coalition_seats: int
     outcome: str
+    partner_seats: int = 0
 
 
 @dataclass
@@ -136,4 +154,5 @@ class PoliticalState:
     briefing: List[str] = field(default_factory=list)
     action_log: List[str] = field(default_factory=list)
     election: Optional[ElectionResult] = None
+    monthly_priority: Optional[str] = None
     legacy: Dict[str, float] = field(default_factory=dict)

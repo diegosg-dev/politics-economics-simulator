@@ -16,7 +16,7 @@ class TestPoliticalEngine(unittest.TestCase):
     def test_initial_roster_and_parliament_are_complete(self) -> None:
         campaign = Campaign(enable_stochastic_shocks=False)
         politics = campaign.politics.state
-        self.assertEqual(len(politics.stakeholders), 25)
+        self.assertEqual(len(politics.stakeholders), 36)
         self.assertEqual(sum(bloc.seats for bloc in politics.blocs.values()), 350)
         self.assertGreaterEqual(len(BILL_CATALOG), 7)
 
@@ -136,6 +136,36 @@ class TestPoliticalAPI(unittest.TestCase):
             "/api/reset", json={"seed": 42, "enable_stochastic_shocks": False}
         )
         self.assertEqual(response.status_code, 200)
+
+    def test_priority_is_optional_and_limited_to_current_month(self) -> None:
+        url = "/api/politics/priority"
+        choice = {"priority": "coalition", "month": 0}
+        data = self.client.post(url, json=choice).json()
+        self.assertEqual(data["politics"]["political_capital"], 68)
+        self.assertEqual(data["politics"]["government_cohesion"], 81)
+        self.assertEqual(self.client.post(url, json=choice).status_code, 409)
+        data = self.client.post("/api/step", json={"months": 1}).json()
+        self.assertIsNone(data["politics"]["monthly_priority"])
+        self.assertEqual(data["political_history"][0]["monthly_priority"], "coalition")
+        self.assertEqual(self.client.post(url, json=choice).status_code, 409)
+        choice["month"] = 1
+        self.assertEqual(self.client.post(url, json=choice).status_code, 200)
+
+    def test_campaign_fast_forward_stops_at_election(self) -> None:
+        data = self.client.post("/api/step", json={"months": 51, "stop_at_term": True}).json()
+        self.assertEqual(data["politics"]["month_tick"], 48)
+        response = self.client.post("/api/politics/priority", json={"priority": "party", "month": 48})
+        self.assertEqual(response.status_code, 409)
+
+    def test_custom_bill_reaches_the_floor(self) -> None:
+        response = self.client.post("/api/dmaster/bill/introduce", json={
+            "title": "Housing supply", "text": "Build more affordable housing.", "route": "ordinary"
+        })
+        self.assertEqual(response.status_code, 200)
+        bill = response.json()["politics"]["bills"][0]
+        self.assertEqual(bill["vote_month"], 3)
+        data = self.client.post("/api/step", json={"months": 3}).json()
+        self.assertIn(data["politics"]["bills"][0]["status"], ("ENACTED", "REJECTED"))
 
     def test_bill_meeting_inbox_and_election_payload_round_trip(self) -> None:
         response = self.client.post(

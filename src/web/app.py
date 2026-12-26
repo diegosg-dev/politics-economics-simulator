@@ -26,8 +26,11 @@ from src.hard_layer import (
     BUDGET_TAX_KEYS,
 )
 from src.game import Campaign
-from src.soft_layer import BILL_CATALOG, MemoryEntry
+from src.soft_layer.engine import PRIORITIES
+from src.soft_layer.state import ConversationTurn
+from src.soft_layer import BILL_CATALOG, BillState, MemoryEntry
 from src.web.data_catalog import CATALOG, catalog_payload, resolve_value
+from src.dmaster.dialogue import POSITIONS
 from src.dmaster import (
     ConversationalDialogueEngine,
     DialogueMessage,
@@ -38,7 +41,7 @@ from src.dmaster import (
 from src.game.scenarios import apply_scenario
 
 
-app = FastAPI(title="The Constrained Executive - Political Economy Campaign")
+app = FastAPI(title="Mandate - Political Economy Campaign")
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -84,8 +87,10 @@ class SandboxSession:
         self.snapshots = [self.serialize_state(self.engine.state)]
         self.political_snapshots = [self.serialize_politics()]
 
-    def step(self, months: int = 1) -> None:
+    def step(self, months: int = 1, stop_at_term: bool = False) -> None:
         for _ in range(months):
+            if stop_at_term and self.politics.state.campaign_status != "ACTIVE":
+                break
             st, _ = self.campaign.step_month()
             self.snapshots.append(self.serialize_state(st))
             self.political_snapshots.append(self.serialize_politics())
@@ -95,9 +100,12 @@ class SandboxSession:
         raw["vote_previews"] = {}
         for bill in self.politics.state.bills:
             if bill.status == "IN_PARLIAMENT":
-                preview = asdict(self.politics.preview_vote(bill))
-                preview["passes"] = preview["ayes"] >= 176
-                raw["vote_previews"][bill.bill_id] = preview
+                vote = self.politics.preview_vote(bill)
+                raw["vote_previews"][bill.bill_id] = {**asdict(vote), "passes": vote.passes}
+        proposal = self.engine.state.budget.proposal
+        if proposal and proposal.status in {"DRAFT", "SUBMITTED"}:
+            vote = self.politics.preview_budget_vote(proposal, self.engine.state)
+            raw["budget_vote"] = {**asdict(vote), "passes": vote.passes}
         return raw
 
     def sync_current(self) -> None:
@@ -157,6 +165,8 @@ class SandboxSession:
             "history": self.snapshots,
             "politics": self.political_snapshots[-1],
             "political_history": self.political_snapshots,
+            "priorities": PRIORITIES,
+            "positions": POSITIONS,
             "bill_catalog": [
                 {
                     "definition_id": definition.definition_id,
@@ -208,6 +218,7 @@ SESSION = SandboxSession(seed=42, enable_stochastic_shocks=True)
 
 class StepRequest(BaseModel):
     months: int = 1
+    stop_at_term: bool = False
 
 
 class ResetRequest(BaseModel):
@@ -234,7 +245,7 @@ class CabinetReshuffleRequest(BaseModel):
 
 class ConversationalMeetingRequest(BaseModel):
     stakeholder_id: str
-    message: str
+    message: str = Field(min_length=1, max_length=1200)
     history: List[Dict[str, str]] = Field(default_factory=list)
 
 
@@ -250,6 +261,11 @@ class BudgetActionRequest(BaseModel):
     note: str = ""
 
 
+class PriorityRequest(BaseModel):
+    month: int
+    priority: str
+
+
 class BillRequest(BaseModel):
     definition_id: str
     route: str = "ordinary"
@@ -258,6 +274,11 @@ class BillRequest(BaseModel):
 
 class WhipRequest(BaseModel):
     bill_id: str
+
+
+class PactRequest(BaseModel):
+    bill_id: str
+    bloc_id: str
 
 
 class MeetingRequest(BaseModel):
@@ -421,7 +442,7 @@ def get_state() -> Dict[str, Any]:
 def step_simulation(req: StepRequest) -> Dict[str, Any]:
     if req.months < 1 or req.months > 240:
         raise HTTPException(status_code=400, detail="Months must be between 1 and 240.")
-    SESSION.step(req.months)
+    SESSION.step(req.months, stop_at_term=req.stop_at_term)
     return SESSION.get_full_payload()
 
 
@@ -470,9 +491,9 @@ def budget_action(req: BudgetActionRequest) -> Dict[str, Any]:
     elif action == "set_auto_approve":
         st.budget.auto_approve = bool(req.auto_approve)
         st.budget.last_outcome = (
-            "Automatic December approval enabled"
+            "December parliamentary vote enabled"
             if st.budget.auto_approve
-            else "Automatic December approval disabled; explicit vote required"
+            else "December parliamentary vote disabled; explicit vote required"
         )
     elif action == "set_enabled":
         st.budget.enabled = bool(req.enabled)
@@ -696,6 +717,16 @@ def update_budget_indexation(req: IndexationRuleRequest) -> Dict[str, Any]:
     return SESSION.get_full_payload()
 
 
+@app.post("/api/politics/priority")
+def set_priority(req: PriorityRequest) -> Dict[str, Any]:
+    try:
+        SESSION.politics.set_priority(req.month, req.priority)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    SESSION.sync_current()
+    return SESSION.get_full_payload()
+
+
 @app.post("/api/politics/bill")
 def introduce_bill(req: BillRequest) -> Dict[str, Any]:
     try:
@@ -716,6 +747,16 @@ def introduce_bill(req: BillRequest) -> Dict[str, Any]:
 def whip_bill(req: WhipRequest) -> Dict[str, Any]:
     try:
         SESSION.politics.whip_bill(req.bill_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    SESSION.sync_current()
+    return SESSION.get_full_payload()
+
+
+@app.post("/api/politics/pact")
+def negotiate_pact(req: PactRequest) -> Dict[str, Any]:
+    try:
+        SESSION.politics.negotiate_pact(req.bill_id, req.bloc_id)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     SESSION.sync_current()
@@ -777,10 +818,8 @@ def introduce_custom_bill(req: CustomBillRequest) -> Dict[str, Any]:
     if s.political_capital < analysis.political_cost:
         raise HTTPException(status_code=409, detail=f"Insufficient political capital: {analysis.political_cost:.1f} required.")
 
-    s.political_capital -= analysis.political_cost
-    SESSION.politics._bill_sequence += 1
     bill = BillState(
-        bill_id=f"bill-{SESSION.engine.state.month_tick + 1}-{SESSION.politics._bill_sequence}",
+        bill_id=f"bill-{SESSION.engine.state.month_tick + 1}-{SESSION.politics._bill_sequence + 1}",
         definition_id="custom_bill",
         title=analysis.title,
         route=analysis.route,
@@ -796,7 +835,10 @@ def introduce_custom_bill(req: CustomBillRequest) -> Dict[str, Any]:
             else None
         ),
         custom_payloads=analysis.payloads,
+        custom_alignment=analysis.bloc_alignment,
     )
+    SESSION.politics._bill_sequence += 1
+    s.political_capital -= analysis.political_cost
     s.bills.append(bill)
     if analysis.route == "decree":
         s.decrees_issued += 1
@@ -842,8 +884,19 @@ def reshuffle_cabinet(req: CabinetReshuffleRequest) -> Dict[str, Any]:
 
 @app.post("/api/dmaster/meeting/chat")
 def chat_with_stakeholder(req: ConversationalMeetingRequest) -> Dict[str, Any]:
-    actor = SESSION.politics._get_actor(req.stakeholder_id)
-    history = [DialogueMessage(role=m.get("role", "player"), content=m.get("content", "")) for m in req.history]
+    state = SESSION.politics.state
+    actor = state.stakeholders.get(req.stakeholder_id)
+    if not actor or not req.message.strip():
+        raise HTTPException(status_code=422, detail="Choose a contact and enter a message.")
+    if state.campaign_status != "ACTIVE":
+        raise HTTPException(status_code=409, detail="Your term has ended.")
+    month = state.month_tick
+    history = []
+    for turn in actor.conversation:
+        history.extend([DialogueMessage(role="player", content=turn.message),
+                        DialogueMessage(role="stakeholder", content=turn.reply)])
+    if not history:
+        history = [DialogueMessage.model_validate(m) for m in req.history[-16:] if "role" in m and "content" in m]
     memories = SESSION.politics.episodic_memories.get(req.stakeholder_id, [])
 
     turn_output = ConversationalDialogueEngine.converse(
@@ -855,6 +908,20 @@ def chat_with_stakeholder(req: ConversationalMeetingRequest) -> Dict[str, Any]:
         episodic_memories=memories,
     )
 
+    if state is not SESSION.politics.state or state.month_tick != month:
+        raise HTTPException(status_code=409, detail="The campaign changed. Please reopen the conversation.")
+    # Follow-ups can clarify a position but cannot farm goodwill or votes.
+    follow_up = bool(actor.conversation and actor.conversation[-1].month == month)
+    if follow_up:
+        turn_output.trust_delta = min(0, turn_output.trust_delta)
+        turn_output.satisfaction_delta = min(0, turn_output.satisfaction_delta)
+        turn_output.bloc_support_delta = min(0, turn_output.bloc_support_delta)
+    actor.conversation.append(ConversationTurn(month, req.message.strip(), turn_output.spoken_reply, turn_output.leak_triggered))
+    del actor.conversation[:-8]
+    actor.last_contacted_month = month
+    if not follow_up:
+        SESSION.politics._log(f"Spoke privately with {actor.name}.")
+
     # Apply deltas
     actor.trust_score = float(max(-100.0, min(100.0, actor.trust_score + turn_output.trust_delta)))
     actor.ideological_satisfaction = float(max(-100.0, min(100.0, actor.ideological_satisfaction + turn_output.satisfaction_delta)))
@@ -864,7 +931,15 @@ def chat_with_stakeholder(req: ConversationalMeetingRequest) -> Dict[str, Any]:
             bloc.support = float(max(0.0, min(100.0, bloc.support + turn_output.bloc_support_delta)))
 
     # Record commitment if made
+    if turn_output.extracted_commitment and any(
+        entry.kind == "PROMISE" and not entry.resolved and entry.text == turn_output.extracted_commitment
+        for entry in actor.memory
+    ):
+        turn_output.extracted_commitment = None
     if turn_output.extracted_commitment:
+        fiscal_value = getattr(SESSION.engine.state.fiscal, turn_output.commitment_key or "", None)
+        if turn_output.commitment_threshold is None or not isinstance(fiscal_value, (float, int)):
+            turn_output.commitment_key = None
         actor.memory.append(MemoryEntry(
             month=SESSION.engine.state.month_tick,
             kind="PROMISE",

@@ -10,13 +10,55 @@ Implements Section 4.1, 4.2, 4.5, and 6.2 of the Master Architecture Specificati
 """
 
 from __future__ import annotations
-from typing import Dict, List, Optional
+import re
+from typing import List, Optional
 from pydantic import BaseModel, Field
 
 from src.dmaster.llm_client import CLIENT
 from src.dmaster.memory import EpisodicMemoryNode, MemoryRetriever
 from src.hard_layer.state import MacroState
 from src.soft_layer.state import PoliticalState, StakeholderState
+
+
+# Offline positions are keyed to the cast, independent of the current country.
+POSITIONS = {
+    "chief_staff": "Let me bring the ministers together before we announce anything. I want one timetable everyone can defend.",
+    "economy_minister": "Show me which revenue will cover the second year of spending, not just the first.",
+    "labour_minister": "Can you protect pension indexation and keep employers from replacing permanent jobs with temporary ones?",
+    "welfare_minister": "A flat budget buys fewer appointments every year. Protect the purchasing power of schools and clinics.",
+    "interior_minister": "Who will administer the new rules? My regional offices need staff and a clear legal mandate.",
+    "technocrat_baron": "Give me a costed plan before committee. I won’t ask my colleagues to sign a blank cheque.",
+    "oldguard_baron": "Our mayors promised stable pensions and lower payroll costs. Give them something to take home.",
+    "regional_baron": "The Basque treasury collects its own taxes. Let our officials check the cost before you ask for our votes.",
+    "horizon_whip": "The last time Madrid promised a better Rodalies service, commuters got a new timetable and the same delays. Who runs it this time?",
+    "catalan_whip": "Horitzó speaks for its own deputies. I need a separate timetable agreed with the Generalitat.",
+    "basque_left_whip": "The mayors I spoke to in Navarra need homes they can rent to families. Give councils a say in how the money is spent.",
+    "galicia_whip": "Your cost estimates assume a bus every ten minutes. Come to inland Galicia and try getting to a clinic without a car.",
+    "islands_whip": "Our hospitals ship supplies by sea. Show me where your figures account for the crossing.",
+    "national_whip": "We put you in office. We didn’t sign a blank cheque for separate deals with every regional government.",
+    "south_whip": "The harvest ends in a few weeks. What happens to families between contracts in Jaén?",
+    "levant_whip": "The councils along the coast need a water plan before they can issue more building permits.",
+    "navarre_whip": "One seat still carries a vote. Let Pamplona review the wording on tax powers.",
+    "common_whip": "Write collective bargaining into the bill. A press conference with employers won’t convince our caucus.",
+    "neighbours_whip": "A tenant facing eviction on Friday cannot wait for next year’s construction programme.",
+    "industrial_unions": "I need a wage floor that keeps pace with prices and a path to permanent contracts.",
+    "service_unions": "What good is a new job if the rent takes half the pay? Start with young workers.",
+    "employers": "Give firms a full hiring cycle to plan for changes in labour costs.",
+    "infra_ceo": "Publish a schedule for tenders and permits. Otherwise my crews and suppliers will move on.",
+    "retail_ceo": "Our shops depend on household spending. I want to see the effect on prices before you add a levy.",
+    "bank_chair": "If bond prices fall, lending gets harder. Tell me how the treasury plans to refinance.",
+    "tech_ceo": "We can open a research centre here if we can recruit specialists and count on stable research credits.",
+    "brussels": "Send me a credible deficit path and dates for the reforms. I can argue for flexibility on timing.",
+    "central_banker": "My responsibility is price stability. I can discuss the outlook, but I won’t bargain over interest rates.",
+    "us_envoy": "Our delegation wants separate talks on digital taxes and defence procurement.",
+    "core_envoy": "Our manufacturers need reliable parts deliveries. Can your transport plans protect that route?",
+    "china_envoy": "We’re interested in port investment. What access will operators have once construction ends?",
+    "south_envoy": "We can discuss seasonal migration if agricultural exporters get a fair hearing too.",
+    "court_president": "I cannot advise you on a pending case. An emergency decree must explain why ordinary legislation cannot wait.",
+    "pensioners": "Medicine and groceries cost more every year. Will pensions keep up with prices?",
+    "housing_movement": "My members need long leases they can afford. How many homes will actually return to the rental market?",
+    "opposition_leader": "Our deputies can give you a way around Raíz Nacional. Let the unions see the draft before committee.",
+}
 
 
 class DialogueMessage(BaseModel):
@@ -66,70 +108,66 @@ class ConversationalDialogueEngine:
         )
         memories_text = "\n".join([f"- Month {m.month} [{m.category}]: {m.summary}" for m in retrieved]) or "No prior private memories."
 
+        recent = "\n".join(f"{line.role}: {line.content}" for line in dialogue_history[-12:])
+        promises = [entry for entry in stakeholder.memory if entry.kind == "PROMISE" and not entry.resolved]
+        notes = "\n".join(entry.text for entry in stakeholder.memory[-6:])
+
         def deterministic_fallback() -> DialogueTurnOutput:
             lower = player_message.lower()
             sid = stakeholder.stakeholder_id
-            name = stakeholder.name
-            trust_d = 2.0
-            sat_d = 2.0
-            bloc_d = 0.0
-            commitment = None
-            comm_key = None
-            comm_val = None
-            comm_due = None
-            leak = False
-
-            # Faction and role specific logic
-            if sid == "regional_baron":
-                if any(w in lower for w in ["transfer", "regional", "infrastructure", "funding", "invest"]):
-                    reply = f"Prime Minister, our territory expects tangible progress. If regional transfers and infrastructure allocations are ring-fenced, our 38 votes in Congress will provide stability for your budget."
-                    sat_d = 6.0
-                    trust_d = 4.0
-                    bloc_d = 8.0
-                    commitment = "Guarantee regional transfer and infrastructure allocation"
-                    comm_key = "spend_regional_transfers_bn"
-                    comm_val = 6.8
-                    comm_due = macro.month_tick + 6
-                elif any(w in lower for w in ["pressure", "comply", "discipline", "threat"]):
-                    reply = f"Do not mistake our parliamentary responsibility for subservience. We have governed our territory long before this coalition and will do so long after."
-                    sat_d = -10.0
-                    trust_d = -6.0
-                    leak = stakeholder.leak_propensity > 0.12
-                else:
-                    reply = f"We hear your perspective, but territorial baronies require firm commitments before the next vote."
-
-            elif sid == "economy_minister":
-                if any(w in lower for w in ["deficit", "brussels", "consolidation", "fiscal", "spread"]):
-                    reply = f"Presidente, the bond spread is at {macro.fiscal.sovereign_spread_bps:.0f} bps. We cannot afford fiscal improvisations before the Treasury debt auction. A steady consolidation trajectory will anchor market confidence."
-                    sat_d = 6.0
-                    trust_d = 4.0
-                else:
-                    reply = f"Any new expenditure must be paired with credible structural revenue or we risk triggering European scrutiny."
-
-            elif sid in {"industrial_unions", "service_unions"}:
-                if any(w in lower for w in ["wage", "pact", "purchasing power", "indexation", "worker"]):
-                    reply = f"Our rank and file cannot shoulder inflation alone while corporate margins recover. Social dialogue requires real wage guarantees and labor inspection enforcement."
-                    sat_d = 5.0
-                    trust_d = 4.0
-                    bloc_d = 5.0
-                else:
-                    reply = f"Workers expect more than rhetorical assurances; we need to see protective measures on the congressional order paper."
-
-            else:
-                reply = f"I appreciate the direct consultation, Prime Minister. Our position on {stakeholder.red_lines[0] if stakeholder.red_lines else 'institutional stability'} remains clear."
-
-            return DialogueTurnOutput(
-                spoken_reply=reply,
-                inner_monologue=f"Assessing executive reliability in Month {macro.month_tick}.",
-                trust_delta=trust_d,
-                satisfaction_delta=sat_d,
-                bloc_support_delta=bloc_d,
-                extracted_commitment=commitment,
-                commitment_key=comm_key,
-                commitment_threshold=comm_val,
-                commitment_due_month=comm_due,
-                leak_triggered=leak,
-            )
+            bloc = politics.blocs.get(stakeholder.linked_bloc)
+            issue = stakeholder.red_lines[0] if stakeholder.red_lines else "institutional stability"
+            opening = POSITIONS.get(sid, f"My first concern is {issue.lower()}.")
+            if any(w in lower for w in ("threaten", "comply", "or else", "pressure you")):
+                return DialogueTurnOutput(
+                    spoken_reply=f"That sounds like a threat. I’ll defend our position on {issue.lower()} in public if necessary.",
+                    trust_delta=-6, satisfaction_delta=-10, leak_triggered=stakeholder.leak_propensity > 0.12,
+                )
+            offer = re.search(
+                r"\b(?:we|i) (?:will (?:protect|maintain|guarantee|increase|fund|provide)|"
+                r"promise|pledge|guarantee)\b", lower,
+            ) and "?" not in lower and " not " not in lower
+            if not offer and ("promise" in lower or "commitment" in lower):
+                if promises:
+                    first = promises[0]
+                    return DialogueTurnOutput(spoken_reply=f"You gave me your word. {first.text} I expect that by month {first.due_month}.")
+                return DialogueTurnOutput(spoken_reply=f"We have no outstanding agreement. {opening}")
+            if bloc and bloc.territory and any(w in lower for w in ("deal", "agreement", "negotiate", "support", "vote")):
+                bill = next((b for b in politics.bills if b.status == "IN_PARLIAMENT"), None)
+                if bill and bloc.bloc_id in bill.territorial_pacts:
+                    return DialogueTurnOutput(spoken_reply=f"We already agreed on {bill.title}. I expect you to follow through by month {bill.vote_month}.")
+                return DialogueTurnOutput(spoken_reply=f"{opening} {bloc.demand}, and I’ll take it to our {bloc.seats} deputies.")
+            if not offer and ("vote" in lower or "support" in lower):
+                if not bloc:
+                    return DialogueTurnOutput(spoken_reply=f"I don’t control any seats. {opening}")
+                bill = next((bill for bill in politics.bills if bill.status == "IN_PARLIAMENT"), None)
+                timing = f" Talk to us before the vote on {bill.title} in month {bill.vote_month}." if bill else ""
+                return DialogueTurnOutput(
+                    spoken_reply=f"{bloc.name} holds {bloc.seats} seats. {opening}{timing}", trust_delta=1,
+                )
+            if sid == "regional_baron" and any(w in lower for w in ("transfer", "regional", "infrastructure", "funding")):
+                if offer:
+                    if any(m.verifiable_key == "spend_regional_transfers_bn" for m in promises):
+                        return DialogueTurnOutput(spoken_reply="We already agreed on transfers. I’ll wait for the budget figures.")
+                    return DialogueTurnOutput(
+                        spoken_reply="I’ll take that to our delegation. We’ll check the transfer budget in six months.",
+                        trust_delta=4, satisfaction_delta=6, bloc_support_delta=8,
+                        extracted_commitment="Maintain regional transfers of at least €6.8bn per month.",
+                        commitment_key="spend_regional_transfers_bn", commitment_threshold=6.8,
+                        commitment_due_month=macro.month_tick + 6,
+                    )
+                return DialogueTurnOutput(spoken_reply="Can you guarantee €6.8bn in monthly transfers within six months? Our councils need time to plan.")
+            if sid == "economy_minister":
+                opening = f"The sovereign spread is {macro.fiscal.sovereign_spread_bps:.0f} basis points. {opening}"
+            if sid in {"industrial_unions", "service_unions"} and any(w in lower for w in ("wage", "worker", "pact")):
+                return DialogueTurnOutput(spoken_reply=f"Inflation is running at {macro.headline_cpi_annual:.1%}. {opening}",
+                                          trust_delta=4, satisfaction_delta=5, bloc_support_delta=5)
+            if dialogue_history and dialogue_history[-1].content == opening:
+                detail = stakeholder.red_lines[-1] if stakeholder.red_lines else issue
+                opening = f"Then tell me what changes for {detail.lower()} in your next proposal. Who will be responsible?"
+            elif stakeholder.trust_score < 0:
+                opening = f"After our last disagreement, I need that in writing. {opening}"
+            return DialogueTurnOutput(spoken_reply=opening, trust_delta=2, satisfaction_delta=2)
 
         prompt = f"""
         You are roleplaying as {stakeholder.name}, {stakeholder.role} (Faction: {stakeholder.faction}).
@@ -146,6 +184,10 @@ class ConversationalDialogueEngine:
 
         Your Relevant Memories:
         {memories_text}
+        {notes}
+        Recent conversation:
+        {recent}
+        Only record commitments explicitly offered in the newest message. Questions are not commitments.
 
         The Prime Minister says to you:
         "{player_message}"

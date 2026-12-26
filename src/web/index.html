@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Constrained Executive — Phase 3 Political Executive</title>
+  <title>Mandate</title>
   <script>
     window.MathJax = {
       tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
@@ -13,17 +13,17 @@
   <script src="/static/vendor/mathjax/tex-svg-full.js" async></script>
   <style>
     :root {
-      --bg-dark: #0b0f17;
-      --bg-panel: #131a26;
-      --bg-card: #1a2333;
-      --border: #28354c;
-      --text-main: #e2e8f0;
-      --text-muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-hover: #0284c7;
-      --positive: #34d399;
-      --warning: #fbbf24;
-      --danger: #f87171;
+      --bg-dark: #f6f5f0;
+      --bg-panel: #ffffff;
+      --bg-card: #f0f3f0;
+      --border: #dce1dc;
+      --text-main: #182f31;
+      --text-muted: #62716e;
+      --accent: #176052;
+      --accent-hover: #176052;
+      --positive: #198059;
+      --warning: #a66816;
+      --danger: #b93c36;
     }
     * {
       box-sizing: border-box;
@@ -40,37 +40,10 @@
       overflow-y: auto;
       overflow-x: hidden;
     }
-    /* Sticky Top Header & Tick Controller Bar */
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      background-color: rgba(19, 26, 38, 0.96);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .brand h1 {
-      font-size: 15.5px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
-      color: #f8fafc;
-    }
     .badge {
-      background: rgba(56, 189, 248, 0.15);
+      background: rgba(23,96,82, 0.15);
       color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      border: 1px solid rgba(23,96,82, 0.35);
       padding: 2px 8px;
       border-radius: 4px;
       font-weight: 600;
@@ -80,12 +53,6 @@
       background: rgba(248, 113, 113, 0.18);
       color: var(--danger);
       border-color: var(--danger);
-    }
-    .tick-controls {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
     }
     button {
       background-color: var(--bg-card);
@@ -100,7 +67,7 @@
     }
     button:hover {
       border-color: var(--accent);
-      background-color: #222f46;
+      background-color: #e2eee8;
     }
     button.primary {
       background-color: var(--accent-hover);
@@ -108,7 +75,7 @@
       color: #fff;
     }
     button.primary:hover {
-      background-color: #0369a1;
+      background-color: #114438;
     }
     button.sm-btn {
       padding: 3px 8px;
@@ -116,7 +83,7 @@
     }
     button.danger-btn {
       border-color: #7f1d1d;
-      color: #fca5a5;
+      color: #b93c36;
     }
     button.danger-btn:hover {
       background-color: #7f1d1d;
@@ -131,30 +98,7 @@
       font-size: 12px;
     }
 
-    /* Main Workspace Layout: Sticky Sidebar + Freely Scrollable Main Area */
-    .workspace {
-      display: grid;
-      grid-template-columns: 420px 1fr;
-      align-items: start;
-      min-height: calc(100vh - 53px);
-    }
-    .workspace.sidebar-collapsed {
-      grid-template-columns: 0px 1fr;
-    }
-    .sidebar {
-      position: sticky;
-      top: 53px;
-      height: calc(100vh - 53px);
-      background-color: var(--bg-panel);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      transition: width 0.2s ease;
-    }
-    .workspace.sidebar-collapsed .sidebar {
-      border-right: none;
-    }
+    /* Policy controls */
     .sidebar-tabs {
       display: flex;
       border-bottom: 1px solid var(--border);
@@ -198,7 +142,7 @@
       text-transform: uppercase;
       letter-spacing: 0.5px;
       color: var(--accent);
-      background-color: #162032;
+      background-color: #f0f3f0;
       cursor: pointer;
       display: flex;
       justify-content: space-between;
@@ -284,7 +228,7 @@
       font-weight: 700;
       font-family: "Consolas", "Monaco", monospace;
       margin-top: 2px;
-      color: #f8fafc;
+      color: #182f31;
     }
     .kpi-sub {
       font-size: 11px;
@@ -336,7 +280,7 @@
     .panel-header h2 {
       font-size: 13px;
       font-weight: 600;
-      color: #f1f5f9;
+      color: #182f31;
     }
     .panel-actions {
       display: flex;
@@ -361,12 +305,12 @@
     th, td {
       padding: 6px 9px;
       text-align: right;
-      border-bottom: 1px solid #1e293b;
+      border-bottom: 1px solid #dce1dc;
       font-family: "Consolas", "Monaco", monospace;
       white-space: nowrap;
     }
     th {
-      background-color: #162032;
+      background-color: #f0f3f0;
       color: var(--text-muted);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       font-weight: 600;
@@ -380,15 +324,15 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       position: sticky;
       left: 0;
-      background-color: #131a26;
+      background-color: #ffffff;
       z-index: 1;
     }
     th:first-child {
-      background-color: #162032;
+      background-color: #f0f3f0;
       z-index: 3;
     }
     tr:hover td {
-      background-color: rgba(56, 189, 248, 0.07);
+      background-color: rgba(23,96,82, 0.07);
     }
     .pos { color: var(--positive); }
     .warn { color: var(--warning); }
@@ -408,15 +352,15 @@
       margin-bottom: 2px;
     }
     .equation-banner {
-      background-color: #0f1623;
+      background-color: #f0f3f0;
       padding: 6px 14px;
       border-bottom: 1px solid var(--border);
       font-family: "Consolas", "Monaco", monospace;
       font-size: 11px;
-      color: #cbd5e1;
+      color: #415451;
     }
 
-    /* Phase 3: Political Executive Workspace */
+    /* Executive workspace */
     button:focus-visible, input:focus-visible, select:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
@@ -425,148 +369,6 @@
       cursor: not-allowed;
       opacity: 0.45;
       border-color: var(--border);
-    }
-    .executive-shell {
-      overflow: hidden;
-      background: linear-gradient(145deg, rgba(21, 31, 48, 0.98), rgba(14, 21, 33, 0.98));
-      border: 1px solid #334463;
-      border-radius: 10px;
-      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.2);
-    }
-    .executive-heading {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 16px 18px 13px;
-      border-bottom: 1px solid var(--border);
-      background: radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.10), transparent 42%);
-    }
-    .executive-eyebrow {
-      color: var(--accent);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-      margin-bottom: 3px;
-    }
-    .executive-heading h2 {
-      color: #f8fafc;
-      font-size: 20px;
-      line-height: 1.2;
-      letter-spacing: -0.25px;
-    }
-    .executive-heading p {
-      color: var(--text-muted);
-      font-size: 11.5px;
-      margin-top: 5px;
-    }
-    .executive-cycle {
-      flex: 0 0 auto;
-      text-align: right;
-      padding: 8px 11px;
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      background: rgba(11, 15, 23, 0.55);
-    }
-    .executive-cycle strong {
-      display: block;
-      color: #f8fafc;
-      font-size: 12px;
-    }
-    .executive-cycle span {
-      color: var(--text-muted);
-      font-size: 10.5px;
-    }
-    .political-kpis {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(120px, 1fr));
-      gap: 1px;
-      background: var(--border);
-      border-bottom: 1px solid var(--border);
-    }
-    .political-kpi {
-      position: relative;
-      min-width: 0;
-      padding: 11px 13px 10px;
-      background: #121b2a;
-    }
-    .political-kpi::before {
-      content: "";
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: 2px;
-      background: var(--accent);
-      opacity: 0.8;
-    }
-    .political-kpi.tone-good::before { background: var(--positive); }
-    .political-kpi.tone-warn::before { background: var(--warning); }
-    .political-kpi.tone-bad::before { background: var(--danger); }
-    .political-kpi-label {
-      overflow: hidden;
-      color: var(--text-muted);
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.65px;
-      text-overflow: ellipsis;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-    .political-kpi-value {
-      margin-top: 2px;
-      color: #f8fafc;
-      font-family: "Consolas", "Monaco", monospace;
-      font-size: 19px;
-      font-weight: 700;
-    }
-    .political-kpi-sub {
-      overflow: hidden;
-      margin-top: 1px;
-      color: var(--text-muted);
-      font-size: 10px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .executive-nav {
-      display: flex;
-      gap: 3px;
-      padding: 8px 12px 0;
-      background: #0f1724;
-      border-bottom: 1px solid var(--border);
-    }
-    .executive-tab {
-      position: relative;
-      padding: 9px 13px 10px;
-      color: var(--text-muted);
-      background: transparent;
-      border: 0;
-      border-radius: 5px 5px 0 0;
-      font-size: 11.5px;
-    }
-    .executive-tab:hover { background: rgba(56, 189, 248, 0.06); }
-    .executive-tab.active {
-      color: #f8fafc;
-      background: #162032;
-    }
-    .executive-tab.active::after {
-      content: "";
-      position: absolute;
-      right: 10px;
-      bottom: 0;
-      left: 10px;
-      height: 2px;
-      background: var(--accent);
-    }
-    .tab-count {
-      display: inline-block;
-      min-width: 17px;
-      margin-left: 5px;
-      padding: 0 4px;
-      color: var(--accent);
-      background: rgba(56, 189, 248, 0.12);
-      border-radius: 8px;
-      font-size: 9px;
-      text-align: center;
     }
     .executive-tab-panel { padding: 15px; }
     .executive-tab-panel[hidden] { display: none; }
@@ -579,7 +381,7 @@
     .exec-card {
       min-width: 0;
       padding: 13px;
-      background: rgba(19, 26, 38, 0.86);
+      background: #fff;
       border: 1px solid var(--border);
       border-radius: 7px;
     }
@@ -591,7 +393,7 @@
       margin-bottom: 10px;
     }
     .exec-card-header h3 {
-      color: #f1f5f9;
+      color: #182f31;
       font-size: 12px;
       font-weight: 700;
     }
@@ -608,9 +410,9 @@
     .briefing-item {
       position: relative;
       padding: 9px 10px 9px 27px;
-      color: #cbd5e1;
-      background: #101927;
-      border: 1px solid #24334b;
+      color: #415451;
+      background: #ffffff;
+      border: 1px solid #dce1dc;
       border-radius: 5px;
       font-size: 12px;
     }
@@ -629,7 +431,7 @@
       gap: 4px;
       padding: 2px 7px;
       color: var(--text-muted);
-      background: #101827;
+      background: #ffffff;
       border: 1px solid var(--border);
       border-radius: 10px;
       font-size: 9.5px;
@@ -640,15 +442,15 @@
     .risk-chip.good, .mini-tag.good { color: var(--positive); border-color: rgba(52, 211, 153, 0.35); }
     .risk-chip.warn, .mini-tag.warn { color: var(--warning); border-color: rgba(251, 191, 36, 0.35); }
     .risk-chip.bad, .mini-tag.bad { color: var(--danger); border-color: rgba(248, 113, 113, 0.4); }
-    .mini-tag.info { color: var(--accent); border-color: rgba(56, 189, 248, 0.35); }
+    .mini-tag.info { color: var(--accent); border-color: rgba(23,96,82, 0.35); }
     .action-log { display: flex; flex-direction: column; gap: 0; }
     .action-log-item {
       padding: 7px 0 7px 12px;
       color: var(--text-muted);
-      border-left: 1px solid #334155;
+      border-left: 1px solid #dce1dc;
       font-size: 11px;
     }
-    .action-log-item:first-child { color: #dbeafe; border-left-color: var(--accent); }
+    .action-log-item:first-child { color: #182f31; border-left-color: var(--accent); }
     .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin-top: 13px; }
     .trend-chart { min-height: 190px; }
     .trend-chart svg { display: block; width: 100%; height: auto; min-height: 165px; }
@@ -660,13 +462,13 @@
       flex-direction: column;
       min-width: 0;
       padding: 12px;
-      background: #111b2a;
+      background: #ffffff;
       border: 1px solid var(--border);
       border-radius: 7px;
     }
-    .bill-card h4 { color: #f1f5f9; font-size: 12.5px; line-height: 1.35; }
+    .bill-card h4 { color: #182f31; font-size: 12.5px; line-height: 1.35; }
     .bill-summary { flex: 1; margin: 7px 0 9px; color: var(--text-muted); font-size: 11px; }
-    .bill-effects { margin: 7px 0 10px; color: #aab8cc; font-family: "Consolas", monospace; font-size: 9.5px; line-height: 1.6; }
+    .bill-effects { margin: 7px 0 10px; color: #415451; font-family: "Consolas", monospace; font-size: 9.5px; line-height: 1.6; }
     .bill-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; }
     .urgent-toggle { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; color: var(--warning); font-size: 10px; cursor: pointer; }
     .urgent-toggle input { accent-color: var(--warning); }
@@ -683,58 +485,46 @@
       width: 100%;
       padding: 8px 9px;
       text-align: left;
-      background: #101927;
+      background: #ffffff;
       border: 1px solid var(--border);
       border-radius: 5px;
     }
-    .active-bill.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
-    .active-bill-title { display: block; overflow: hidden; color: #dbe4f0; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .active-bill.selected { border-color: var(--accent); background: rgba(23,96,82, 0.08); }
+    .active-bill-title { display: block; overflow: hidden; color: #182f31; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
     .active-bill-meta { display: flex; justify-content: space-between; gap: 6px; margin-top: 3px; color: var(--text-muted); font-size: 9.5px; }
     .bloc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-    .bloc-item { padding: 8px; background: #101927; border: 1px solid var(--border); border-left: 3px solid var(--bloc-color, var(--accent)); border-radius: 4px; }
+    .bloc-item { padding: 8px; background: #ffffff; border: 1px solid var(--border); border-left: 3px solid var(--bloc-color, var(--accent)); border-radius: 4px; }
     .bloc-item-head { display: flex; justify-content: space-between; gap: 5px; font-size: 11px; }
     .bloc-item-meta { margin-top: 3px; color: var(--text-muted); font-size: 9.5px; }
     .meter-row { display: grid; grid-template-columns: 70px 1fr 30px; align-items: center; gap: 6px; margin-top: 6px; color: var(--text-muted); font-size: 9.5px; }
-    .meter { height: 5px; overflow: hidden; background: #080d15; border-radius: 4px; }
+    .meter { height: 5px; overflow: hidden; background: #f0f3f0; border-radius: 4px; }
     .meter > span { display: block; height: 100%; width: var(--meter-value, 0%); background: var(--meter-color, var(--accent)); border-radius: inherit; }
-    .stakeholder-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr); gap: 13px; }
-    .stakeholder-grid { display: grid; grid-template-columns: repeat(2, minmax(240px, 1fr)); gap: 9px; }
-    .stakeholder-card { padding: 11px; background: #111b2a; border: 1px solid var(--border); border-radius: 7px; }
-    .stakeholder-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-    .stakeholder-card h4 { color: #f1f5f9; font-size: 12px; }
-    .stakeholder-role { margin-top: 2px; color: var(--text-muted); font-size: 10px; }
-    .stakeholder-leverage { color: var(--warning); font-family: "Consolas", monospace; font-size: 11px; }
-    .red-lines { margin: 9px 0 5px; color: #fca5a5; font-size: 10px; }
-    .stakeholder-memory { min-height: 28px; margin: 6px 0 9px; color: var(--text-muted); font-size: 10px; font-style: italic; }
-    .meeting-controls { display: flex; gap: 6px; }
-    .meeting-controls select { flex: 1; min-width: 0; }
-    .promise-btn { width: 100%; margin-top: 6px; color: #ddd6fe; border-color: #6d5a9e; }
     .inbox-list { display: flex; flex-direction: column; gap: 8px; max-height: 680px; overflow-y: auto; }
-    .inbox-item { padding: 10px; background: #111b2a; border: 1px solid var(--border); border-radius: 6px; }
+    .inbox-item { padding: 10px; background: #ffffff; border: 1px solid var(--border); border-radius: 6px; }
     .inbox-item.open { border-left: 3px solid var(--warning); }
     .inbox-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--accent); font-size: 9.5px; text-transform: uppercase; }
-    .inbox-item h4 { margin: 5px 0; color: #e2e8f0; font-size: 11.5px; }
+    .inbox-item h4 { margin: 5px 0; color: #182f31; font-size: 11.5px; }
     .inbox-body { color: var(--text-muted); font-size: 10.5px; white-space: pre-line; }
     .inbox-actions { display: flex; gap: 5px; margin-top: 8px; }
     .news-grid { display: grid; grid-template-columns: repeat(4, minmax(190px, 1fr)); gap: 9px; }
-    .news-outlet { min-width: 0; background: #111b2a; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
-    .news-outlet-title { padding: 9px 10px; color: #f1f5f9; background: #182438; border-bottom: 1px solid var(--border); font-family: Georgia, serif; font-size: 13px; font-weight: 700; }
-    .news-story { padding: 10px; border-bottom: 1px solid #223048; }
+    .news-outlet { min-width: 0; background: #ffffff; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+    .news-outlet-title { padding: 9px 10px; color: #182f31; background: #f0f3f0; border-bottom: 1px solid var(--border); font-family: Georgia, serif; font-size: 13px; font-weight: 700; }
+    .news-story { padding: 10px; border-bottom: 1px solid #dce1dc; }
     .news-story:last-child { border-bottom: 0; }
-    .news-story h4 { margin: 4px 0 5px; color: #e2e8f0; font-family: Georgia, serif; font-size: 12px; line-height: 1.35; }
+    .news-story h4 { margin: 4px 0 5px; color: #182f31; font-family: Georgia, serif; font-size: 12px; line-height: 1.35; }
     .news-story p { color: var(--text-muted); font-size: 10.5px; }
     .news-meta { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 9px; }
     .legacy-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr); gap: 13px; margin-top: 13px; }
-    .election-hero { padding: 13px; background: linear-gradient(135deg, rgba(56, 189, 248, 0.10), rgba(167, 139, 250, 0.06)); border: 1px solid #354765; border-radius: 7px; }
-    .election-hero h3 { color: #f8fafc; font-size: 17px; }
+    .election-hero { padding: 13px; background: linear-gradient(135deg, rgba(23,96,82, 0.10), rgba(167, 139, 250, 0.06)); border: 1px solid #dce1dc; border-radius: 7px; }
+    .election-hero h3 { color: #182f31; font-size: 17px; }
     .election-hero p { margin-top: 4px; color: var(--text-muted); font-size: 11px; }
-    .result-row { display: grid; grid-template-columns: minmax(110px, 1fr) 70px 70px; gap: 8px; padding: 7px 3px; border-bottom: 1px solid #223048; font-size: 11px; }
+    .result-row { display: grid; grid-template-columns: minmax(110px, 1fr) 70px 70px; gap: 8px; padding: 7px 3px; border-bottom: 1px solid #dce1dc; font-size: 11px; }
     .result-row > :not(:first-child) { text-align: right; font-family: "Consolas", monospace; }
     .legacy-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-    .legacy-item { padding: 9px; background: #101927; border: 1px solid var(--border); border-radius: 5px; }
+    .legacy-item { padding: 9px; background: #ffffff; border: 1px solid var(--border); border-radius: 5px; }
     .legacy-item-label { color: var(--text-muted); font-size: 9px; text-transform: uppercase; }
-    .legacy-item-value { margin-top: 3px; color: #e2e8f0; font-size: 11px; overflow-wrap: anywhere; }
-    .empty-state { padding: 16px; color: var(--text-muted); background: #101927; border: 1px dashed #334155; border-radius: 5px; font-size: 11px; text-align: center; }
+    .legacy-item-value { margin-top: 3px; color: #182f31; font-size: 11px; overflow-wrap: anywhere; }
+    .empty-state { padding: 16px; color: var(--text-muted); background: #ffffff; border: 1px dashed #dce1dc; border-radius: 5px; font-size: 11px; text-align: center; }
     .player-notice {
       position: fixed;
       right: 18px;
@@ -742,11 +532,11 @@
       z-index: 300;
       max-width: min(420px, calc(100vw - 36px));
       padding: 11px 14px;
-      color: #dbeafe;
-      background: #12243a;
+      color: #182f31;
+      background: #fff;
       border: 1px solid var(--accent);
       border-radius: 7px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
       font-size: 12px;
       opacity: 0;
       pointer-events: none;
@@ -756,10 +546,7 @@
     .player-notice.visible { opacity: 1; transform: translateY(0); }
     .player-notice.error { color: #fee2e2; background: #35191f; border-color: var(--danger); }
     @media (max-width: 1280px) {
-      .workspace { grid-template-columns: 360px 1fr; }
-      .political-kpis { grid-template-columns: repeat(3, minmax(120px, 1fr)); }
       .news-grid { grid-template-columns: repeat(2, minmax(190px, 1fr)); }
-      .stakeholder-layout { grid-template-columns: 1fr; }
       .inbox-list { max-height: 420px; }
     }
     @media (max-width: 980px) {
@@ -769,76 +556,69 @@
       .bill-catalog { grid-template-columns: 1fr; }
     }
     @media (max-width: 760px) {
-      header { position: relative; padding: 9px 11px; }
-      .workspace, .workspace.sidebar-collapsed { display: block; min-height: 0; }
-      .sidebar { position: relative; top: 0; width: 100%; height: auto; max-height: 72vh; border-right: 0; border-bottom: 1px solid var(--border); }
-      .workspace.sidebar-collapsed .sidebar { display: none; }
-      .main-area { padding: 10px 8px 40px; }
-      .executive-heading { flex-direction: column; padding: 13px; }
-      .executive-cycle { width: 100%; text-align: left; }
-      .political-kpis { grid-template-columns: repeat(2, minmax(110px, 1fr)); }
-      .executive-nav { overflow-x: auto; padding-left: 6px; }
-      .executive-tab { flex: 0 0 auto; padding-right: 9px; padding-left: 9px; }
-      .executive-tab-panel { padding: 9px; }
-      .stakeholder-grid, .news-grid, .legacy-list { grid-template-columns: 1fr; }
+      .news-grid, .legacy-list { grid-template-columns: 1fr; }
       .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
       .vote-totals { flex-wrap: wrap; }
     }
   </style>
+  <link rel="stylesheet" href="/static/office.css">
+  <link rel="stylesheet" href="/static/people.css">
 </head>
-<body>
+<body data-page="briefing">
+  <nav id="rail" aria-label="Campaign">
+    <div class="wordmark"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#landmark"/></svg><div>Mandate</div></div>
+    <small>Office</small>
+<button data-view="briefing" onclick="go('briefing')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#layout-dashboard"/></svg>Briefing</button>
+<button data-view="parliament" onclick="go('parliament')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#landmark"/></svg>Parliament<span id="exec-bill-count">0</span></button>
+<button data-view="stakeholders" onclick="go('stakeholders')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#users-round"/></svg>People</button>
+<button data-view="inbox" onclick="go('inbox')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#mail"/></svg>Inbox<span id="exec-inbox-count">0</span></button>
+<button data-view="press" onclick="go('press')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#newspaper"/></svg>Press & legacy</button>
+<small>Economy</small>
+<button data-view="economy" onclick="go('economy')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#chart-no-axes-combined"/></svg>Indicators</button>
+<button data-view="budget" onclick="go('budget')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#scroll-text"/></svg>Budget</button>
+<button data-view="controls" onclick="go('controls')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#sliders-horizontal"/></svg>Policy controls</button>
+<a href="/explorer"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#database"/></svg>Data explorer</a>
 
-  <!-- Sticky Header & Tick Execution Bar -->
-  <header>
-    <div class="brand">
-      <button class="sm-btn" onclick="toggleSidebar()" title="Show/Hide Left Controls Sidebar">☰ Controls</button>
-      <h1>THE CONSTRAINED EXECUTIVE</h1>
-      <span class="badge" id="month-badge">MONTH 0 (BASELINE)</span>
-      <span class="badge" id="regime-badge">CONSTITUTIONAL NORMALCY</span>
+    <div class="rail-end">
+      <div id="term"></div>
+      <button onclick="openDialog('help')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#circle-help"/></svg>How to play</button>
+      <button onclick="openDialog('restart')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#plus"/></svg>New campaign</button>
     </div>
-
-    <div class="tick-controls">
-      <a href="/explorer" class="badge" style="text-decoration:none;">Data Explorer</a>
-      <button class="primary" onclick="stepMonths(1)">+1 Month Tick</button>
-      <button onclick="stepMonths(3)">+3M (1Q)</button>
-      <button onclick="stepMonths(6)">+6M</button>
-      <button onclick="stepMonths(12)">+12M (1Y)</button>
-      <button onclick="stepMonths(48)">+48M (Term)</button>
-      <span style="color: var(--border); margin: 0 2px;">|</span>
-      <button class="sm-btn" onclick="expandAllSections(true)">Expand All Panels</button>
-      <button class="sm-btn" onclick="expandAllSections(false)">Collapse All</button>
-      <span style="color: var(--border); margin: 0 2px;">|</span>
-      <label style="font-size: 11px; color: var(--text-muted);">Seed:</label>
-      <input type="number" id="seed-input" value="42" style="width: 56px;" />
-      <label style="display:flex; align-items:center; gap:4px; font-size:11px; color:var(--text-muted); cursor:pointer;">
-        <input type="checkbox" id="stochastic-toggle" checked onchange="applyLevers()" />
-        Shocks
-      </label>
-      <button class="danger-btn sm-btn" onclick="resetSim()">Reset</button>
+  </nav>
+  <button id="shade" aria-label="Close navigation" onclick="toggleMenu(false)"></button>
+  <header>
+    <button id="menu" aria-label="Navigation" aria-expanded="false" onclick="toggleMenu(true)"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#menu"/></svg></button>
+    <strong>Spain · Office of the Prime Minister</strong>
+    <span id="regime-badge"></span>
+    <span id="calendar"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#calendar-days"/></svg><b id="month-badge"></b></span>
+    <div id="advance">
+      <button onclick="stepMonths(1)" id="next" disabled>Advance month <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#arrow-right"/></svg></button>
+      <button aria-label="Fast forward" onclick="openDialog('skip')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#chevron-down"/></svg></button>
     </div>
   </header>
-
-  <!-- Main Workspace -->
+  <dialog id="modal" aria-labelledby="modal-title">
+    <button class="close" aria-label="Close" onclick="this.closest('dialog').close()"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#x"/></svg></button>
+    <h2 id="modal-title"></h2><div id="modal-content"></div>
+  </dialog>
   <div class="workspace" id="workspace-grid">
-
-    <!-- Left Sidebar: Manual Variable & Policy Controls -->
-    <aside class="sidebar">
+    <aside class="sidebar" tabindex="-1">
+      <div class="tools"><h2>Policy controls</h2><label><input type="checkbox" id="stochastic-toggle" onchange="applyLevers()"> Random shocks</label></div>
       <div class="sidebar-tabs">
-        <div class="sidebar-tab active" onclick="switchSidebarTab('budget')" id="tab-btn-budget">Budget & SS</div>
-        <div class="sidebar-tab" onclick="switchSidebarTab('taxes')" id="tab-btn-taxes">Taxes & VAT</div>
-        <div class="sidebar-tab" onclick="switchSidebarTab('cohorts')" id="tab-btn-cohorts">Cohorts & Debt</div>
-        <div class="sidebar-tab" onclick="switchSidebarTab('exogenous')" id="tab-btn-exogenous">World & ECB</div>
-        <div class="sidebar-tab" onclick="switchSidebarTab('bridge')" id="tab-btn-bridge">Bridge</div>
+        <button class="sidebar-tab active" onclick="switchSidebarTab('budget')" id="tab-btn-budget">Budget & SS</button>
+        <button class="sidebar-tab" onclick="switchSidebarTab('taxes')" id="tab-btn-taxes">Taxes & VAT</button>
+        <button class="sidebar-tab" onclick="switchSidebarTab('cohorts')" id="tab-btn-cohorts">Cohorts & Debt</button>
+        <button class="sidebar-tab" onclick="switchSidebarTab('exogenous')" id="tab-btn-exogenous">World & ECB</button>
+        <button class="sidebar-tab" onclick="switchSidebarTab('bridge')" id="tab-btn-bridge">Bridge</button>
       </div>
 
       <!-- TAB 1: Budget & Social Security -->
       <div class="sidebar-content" id="tab-budget">
         <details class="control-group" open>
-          <summary>Bucket 2: Monthly State Spending (G_{j,t} EUR Bn/m)</summary>
+          <summary>Monthly state spending (€bn)</summary>
           <div class="control-group-body" id="spending-levers-container"></div>
         </details>
         <details class="control-group" open>
-          <summary>Bucket 1: Social Security, Pension Vintage & ERTE</summary>
+          <summary>Social security, pensions and furlough</summary>
           <div class="control-group-body">
             <div id="ss-levers-container"></div>
             <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px;">
@@ -855,7 +635,7 @@
             </div>
           </div>
         </details>
-        <button class="primary" style="width:100%;" onclick="applyLevers()">Apply Variable Changes Now</button>
+        <button class="primary" style="width:100%;" onclick="applyLevers()">Apply policy changes</button>
       </div>
 
       <!-- TAB 2: Taxes, Disaggregated VAT & Labor Market Levers -->
@@ -872,7 +652,7 @@
           <summary>Sectoral Union Strike Disruptions (d_{strike,j,t})</summary>
           <div class="control-group-body" id="strike-levers-container"></div>
         </details>
-        <button class="primary" style="width:100%;" onclick="applyLevers()">Apply Variable Changes Now</button>
+        <button class="primary" style="width:100%;" onclick="applyLevers()">Apply policy changes</button>
       </div>
 
       <!-- TAB 3: Cohort MPCs, Housing & Sovereign Spread Equation Parameters -->
@@ -889,7 +669,7 @@
           <summary>Housing (HS_t, P^{house}), Public Infra (K^{grid}, K^{water}) & Bank CAR</summary>
           <div class="control-group-body" id="housing-exp-container"></div>
         </details>
-        <button class="primary" style="width:100%;" onclick="applyLevers()">Apply Variable Changes Now</button>
+        <button class="primary" style="width:100%;" onclick="applyLevers()">Apply policy changes</button>
       </div>
 
       <!-- TAB 4: Exogenous World, Ornstein-Uhlenbeck & ECB Taylor Rule -->
@@ -907,7 +687,7 @@
           <summary>ECB Taylor Rule (\rho_{ecb}, r^*, \phi_\pi, \phi_y, \omega_{dom}) & OU Oil</summary>
           <div class="control-group-body" id="ecb-ou-params-container"></div>
         </details>
-        <button class="primary" style="width:100%;" onclick="applyLevers()">Apply Variable Changes Now</button>
+        <button class="primary" style="width:100%;" onclick="applyLevers()">Apply policy changes</button>
       </div>
 
       <!-- TAB 5: Clamped Deterministic Bridge Injector -->
@@ -969,78 +749,38 @@
     </aside>
 
     <!-- Right Main Area: Scrollable & Expandable Dashboard Sections -->
-    <main class="main-area">
+    <main class="main-area" tabindex="-1">
 
       <!-- PHASE 3: Political Executive Workspace -->
       <section class="executive-shell" id="executive-workspace" aria-label="Political executive workspace">
-        <div class="executive-heading">
-          <div>
-            <div class="executive-eyebrow">Phase 3 · Office of the President</div>
-            <h2>Executive Decision Room</h2>
-            <p>Build a governing majority, manage commitments and carry the administration through the full political term.</p>
-          </div>
-          <div class="executive-cycle">
-            <strong id="executive-campaign-status">AWAITING BRIEFING</strong>
-            <span id="executive-election-label">Election calendar synchronizing…</span>
-          </div>
+        <div class="mast">
+          <div class="eyebrow">Unión Cívica · Minority government</div>
+          <h1 id="page-title">Executive briefing</h1>
+          <p id="subtitle"></p>
+
         </div>
-
-        <div class="political-kpis" aria-label="Political key performance indicators">
-          <div class="political-kpi" id="pol-kpi-capital-card">
-            <div class="political-kpi-label">Political Capital</div>
-            <div class="political-kpi-value" id="pol-kpi-capital">—</div>
-            <div class="political-kpi-sub" id="pol-kpi-capital-sub">Available to spend</div>
-          </div>
-          <div class="political-kpi" id="pol-kpi-cohesion-card">
-            <div class="political-kpi-label">Government Cohesion</div>
-            <div class="political-kpi-value" id="pol-kpi-cohesion">—</div>
-            <div class="political-kpi-sub" id="pol-kpi-cohesion-sub">Cabinet & coalition unity</div>
-          </div>
-          <div class="political-kpi" id="pol-kpi-approval-card">
-            <div class="political-kpi-label">Government Approval</div>
-            <div class="political-kpi-value" id="pol-kpi-approval">—</div>
-            <div class="political-kpi-sub" id="pol-kpi-approval-sub">National polling</div>
-          </div>
-          <div class="political-kpi" id="pol-kpi-legitimacy-card">
-            <div class="political-kpi-label">Institutional Legitimacy</div>
-            <div class="political-kpi-value" id="pol-kpi-legitimacy">—</div>
-            <div class="political-kpi-sub" id="pol-kpi-legitimacy-sub">Constitutional resilience</div>
-          </div>
-          <div class="political-kpi" id="pol-kpi-election-card">
-            <div class="political-kpi-label">Election</div>
-            <div class="political-kpi-value" id="pol-kpi-election">M48</div>
-            <div class="political-kpi-sub" id="pol-kpi-election-sub">48 months remaining</div>
-          </div>
-          <div class="political-kpi" id="pol-kpi-record-card">
-            <div class="political-kpi-label">Legislative Record</div>
-            <div class="political-kpi-value" id="pol-kpi-record">0 / 0</div>
-            <div class="political-kpi-sub" id="pol-kpi-record-sub">Enacted / rejected · 0 decrees</div>
-          </div>
-        </div>
-
-        <nav class="executive-nav" aria-label="Executive views">
-          <button class="executive-tab active" id="exec-tab-btn-briefing" onclick="switchExecutiveTab('briefing')" aria-selected="true">Briefing</button>
-          <button class="executive-tab" id="exec-tab-btn-parliament" onclick="switchExecutiveTab('parliament')" aria-selected="false">Parliament & Legislation <span class="tab-count" id="exec-bill-count">0</span></button>
-          <button class="executive-tab" id="exec-tab-btn-stakeholders" onclick="switchExecutiveTab('stakeholders')" aria-selected="false">Stakeholders & Inbox <span class="tab-count" id="exec-inbox-count">0</span></button>
-          <button class="executive-tab" id="exec-tab-btn-press" onclick="switchExecutiveTab('press')" aria-selected="false">Press & Legacy</button>
-        </nav>
-
+        <div id="metrics"></div>
+        <div id="outcome" role="status"></div>
         <div class="executive-tab-panel" id="exec-panel-briefing">
+          <div class="overview">
+            <section class="exec-card agenda"><div class="row-title"><h2>Monthly agenda</h2><span id="pending"></span></div><div id="actions"></div></section>
+            <section class="exec-card congress"><div class="row-title"><h2>Congress of Deputies</h2><button aria-label="Open Parliament" onclick="go('parliament')"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#arrow-up-right"/></svg></button></div><div id="chamber"></div></section>
+          </div>
           <div class="exec-grid">
             <div class="exec-card">
               <div class="exec-card-header">
-                <h3>Chief of Staff · Monthly Briefing</h3>
+                <h3>Chief of staff’s notes</h3>
                 <span id="briefing-month-label">Current month</span>
               </div>
               <div class="briefing-list" id="chief-briefing-list"><div class="empty-state">Briefing is being prepared.</div></div>
             </div>
             <div class="exec-stack">
               <div class="exec-card">
-                <div class="exec-card-header"><h3>Governing Risk Board</h3><span>Live assessment</span></div>
+                <div class="exec-card-header"><h3>Governing risks</h3><span>Live assessment</span></div>
                 <div class="risk-list" id="political-risk-list"></div>
               </div>
               <div class="exec-card">
-                <div class="exec-card-header"><h3>Executive Action Log</h3><span>Most recent first</span></div>
+                <div class="exec-card-header"><h3>Recent decisions</h3><span>Most recent first</span></div>
                 <div class="action-log" id="political-action-log"><div class="empty-state">No executive actions recorded.</div></div>
               </div>
             </div>
@@ -1058,17 +798,21 @@
         </div>
 
         <div class="executive-tab-panel" id="exec-panel-parliament" hidden>
+          <details class="exec-card caucuses" open>
+            <summary>Parties in Congress <span>350 seats · fictional legislature</span></summary>
+            <div id="party-directory"></div>
+          </details>
           <div class="exec-card">
             <div class="exec-card-header">
               <h3>Legislative Programme</h3>
-              <span>Ordinary bills require a majority · decrees trade speed for institutional risk</span>
-              <button class="sm-btn" style="background:#4f46e5;color:#fff;margin-left:auto;" onclick="draftCustomBill()">✍️ Draft Custom Law</button>
+              <span><button onclick="showDocket()">View docket and votes ↓</button></span>
+              <button class="sm-btn" style="background:#176052;color:#fff;margin-left:auto;" onclick="draftCustomBill()">Draft Custom Law</button>
             </div>
             <div class="bill-catalog" id="bill-catalog"><div class="empty-state">No bills available.</div></div>
           </div>
           <div class="parliament-layout">
             <div class="exec-card">
-              <div class="exec-card-header"><h3>Congress of Deputies · 350 Seats</h3><span id="vote-selected-label">Select a bill</span></div>
+              <div class="exec-card-header"><h3>Parliament · 350 Seats</h3><span id="vote-selected-label">Select a bill</span></div>
               <div id="vote-visualization"><div class="empty-state">Introduce an ordinary bill to see its live whip count.</div></div>
             </div>
             <div class="exec-stack">
@@ -1077,7 +821,7 @@
                 <div class="active-bill-list" id="active-bill-list"><div class="empty-state">No legislation introduced.</div></div>
               </div>
               <div class="exec-card">
-                <div class="exec-card-header"><h3>Parliamentary Blocs</h3><span>Support & discipline</span></div>
+                <div class="exec-card-header"><h3 id="party-positions">Party positions</h3><span>Below 45 votes no · 45 to under 55 abstains · 55+ votes yes</span></div>
                 <div class="bloc-list" id="parliament-bloc-list"></div>
               </div>
             </div>
@@ -1085,13 +829,30 @@
         </div>
 
         <div class="executive-tab-panel" id="exec-panel-stakeholders" hidden>
-          <div class="stakeholder-layout">
+          <div class="directory">
+            <section class="roster exec-card" aria-label="People directory">
+              <div class="row-title"><h2>Contacts</h2><span id="match-count"></span></div>
+              <input type="search" id="contact-search" placeholder="Search names, roles or issues" aria-label="Search people" oninput="filterContacts()">
+              <div class="filters">
+                <select id="group-filter" aria-label="Filter people" onchange="filterContacts()">
+                  <option value="all">Everyone</option><option value="regions">Regional delegates</option><option value="parties">Party contacts</option><option value="cabinet">Cabinet</option>
+                  <option value="promises">Open promises</option><option value="unread">Unread mail</option>
+                  <option value="recent">Previously met</option>
+                </select>
+                <select id="contact-order" aria-label="Sort people" onchange="filterContacts()">
+                  <option value="default">By role</option><option value="influence">Most influence</option>
+                  <option value="trust">Lowest trust</option><option value="name">Name</option>
+                </select>
+              </div>
+              <div id="contacts"></div>
+            </section>
+            <article id="person" class="exec-card" tabindex="-1" aria-label="Contact details"></article>
+          </div>
+        </div>
+
+        <div class="executive-tab-panel" id="exec-panel-inbox" hidden>
+          <div>
             <div>
-              <div class="section-label">Relationship Management</div>
-              <div class="stakeholder-grid" id="stakeholder-grid"><div class="empty-state">No stakeholder contacts available.</div></div>
-            </div>
-            <div>
-              <div class="section-label">Executive Inbox</div>
               <div class="inbox-list" id="correspondence-list"><div class="empty-state">The executive inbox is clear.</div></div>
             </div>
           </div>
@@ -1100,7 +861,7 @@
         <div class="executive-tab-panel" id="exec-panel-press" hidden>
           <div class="section-label">Four-Outlet Press Monitor</div>
           <div class="news-grid" id="news-grid"><div class="empty-state">No press coverage yet.</div></div>
-          <div class="legacy-layout">
+          <div id="record"></div><div class="legacy-layout">
             <div class="exec-card">
               <div class="exec-card-header"><h3>Election & Transfer of Mandate</h3><span id="election-result-month">Month 48</span></div>
               <div id="election-results"><div class="empty-state">Election results will be certified at month 48.</div></div>
@@ -1113,12 +874,13 @@
         </div>
       </section>
 
+      <div class="tools" id="lab-tools"><button onclick="expandAllSections(true)">Expand all</button><button onclick="expandAllSections(false)">Collapse all</button></div>
       <!-- SECTION 1: Headline Macroeconomic & Per-Capita KPI Cards -->
       <details class="panel-box" open>
         <summary class="panel-header">
           <div class="panel-title-wrap">
             <span class="chevron">▾</span>
-            <h2>Headline Macroeconomic & National Per-Capita Indicators</h2>
+            <h2>National indicators</h2>
           </div>
           <span style="font-size:11px; color:var(--text-muted);" id="pop-summary-label">Total Population: 48.00M</span>
         </summary>
@@ -1173,7 +935,7 @@
         <summary class="panel-header">
           <div class="panel-title-wrap">
             <span class="chevron">▾</span>
-            <h2>Monthly Trajectory Data Table (Aggregate, Per-Capita, Exogenous & Fiscal History)</h2>
+            <h2>Monthly history</h2>
           </div>
           <div class="panel-actions" onclick="event.stopPropagation();">
             <span style="font-size:11px; color:var(--text-muted);" id="history-count-label">1 Tick Recorded</span>
@@ -1234,7 +996,7 @@
         <summary class="panel-header">
           <div class="panel-title-wrap">
             <span class="chevron">▾</span>
-            <h2>Section 3.2 & 3.7.5: 6 Cohorts — Disposable Income, Rolling 12m Euribor Queue (r̄^{mort}), Bequests & Net Wealth</h2>
+            <h2>Household income and wealth</h2>
           </div>
           <div class="panel-actions" onclick="event.stopPropagation();">
             <button class="sm-btn" onclick="toggleTableHeight('cohorts-table-wrap', this)">Expand Full Height</button>
@@ -1291,7 +1053,7 @@
         <summary class="panel-header">
           <div class="panel-title-wrap">
             <span class="chevron">▾</span>
-            <h2>Section 3.3–3.7: 7 Production Sectors — Inventories (INV_j), Backlogs (BKL_j), ERTE, Corporate Debt & Phillips Curve</h2>
+            <h2>Production sectors</h2>
           </div>
           <div class="panel-actions" onclick="event.stopPropagation();">
             <button class="sm-btn" onclick="toggleTableHeight('sectors-table-wrap', this)">Expand Full Height</button>
@@ -1348,7 +1110,7 @@
         <summary class="panel-header">
           <div class="panel-title-wrap">
             <span class="chevron">▾</span>
-            <h2>Phase 2A: Automatic Budget Rules, PGE Lifecycle, Prorogation & Troika</h2>
+            <h2>Annual budget and indexation</h2>
           </div>
           <span class="badge" id="budget-phase-badge">ACTIVE</span>
         </summary>
@@ -1364,7 +1126,8 @@
           \]
         </div>
         <div style="padding:12px;">
-          <div id="budget-alert" style="display:none; padding:8px 10px; margin-bottom:10px; border:1px solid var(--border); background:#1a2230; font-size:12px;"></div>
+          <div id="budget-votes"></div>
+          <div id="budget-alert" style="display:none; padding:8px 10px; margin-bottom:10px; border:1px solid var(--border); background:#f0f3f0; font-size:12px;"></div>
           <div class="kpi-grid" style="margin-bottom:12px;">
             <div class="kpi-card">
               <div class="kpi-label">Budget Regime</div>
@@ -1372,7 +1135,7 @@
               <div class="kpi-sub" id="budget-phase-sub">Year 1 · Active budget Y1</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">PGE Proposal (Y+1)</div>
+              <div class="kpi-label">Budget proposal (Y+1)</div>
               <div class="kpi-value" id="budget-proposal-status">NONE</div>
               <div class="kpi-sub" id="budget-proposal-sub">Calendar month: October drafting</div>
             </div>
@@ -1389,13 +1152,13 @@
           </div>
 
           <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
-            <button class="primary sm-btn" id="budget-btn-propose" onclick="budgetAction('propose')">Draft / Refresh PGE</button>
+            <button class="primary sm-btn" id="budget-btn-propose" onclick="budgetAction('propose')">Draft / refresh budget</button>
             <button class="sm-btn" id="budget-btn-submit" onclick="budgetAction('submit')">Table in Parliament</button>
-            <button class="sm-btn" id="budget-btn-approve" onclick="budgetAction('approve')">Approve</button>
-            <button class="danger-btn sm-btn" id="budget-btn-reject" onclick="budgetAction('reject')">Reject</button>
+            <button class="sm-btn" id="budget-btn-approve" onclick="budgetAction('approve')">Override · approve</button>
+            <button class="danger-btn sm-btn" id="budget-btn-reject" onclick="budgetAction('reject')">Override · reject</button>
             <label style="display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text-muted); margin-left:8px;">
               <input type="checkbox" id="budget-auto-toggle" checked onchange="budgetAction('set_auto_approve')" />
-              Automatic December approval
+              December vote in Congress
             </label>
             <label style="display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text-muted);">
               <input type="checkbox" id="budget-enabled-toggle" checked onchange="budgetAction('set_enabled')" />
@@ -1420,7 +1183,7 @@
 
           <div style="margin-top:12px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;">
-              <h3 style="font-size:12px;color:#f1f5f9;">Automatic Appropriation Indexation</h3>
+              <h3 style="font-size:12px;color:#182f31;">Automatic Appropriation Indexation</h3>
               <button class="primary sm-btn" onclick="saveIndexationRules()">Apply Indexation Rules</button>
             </div>
             <div class="table-wrap" style="max-height:260px;">
@@ -1454,7 +1217,7 @@
         <summary class="panel-header">
           <div class="panel-title-wrap">
             <span class="chevron">▾</span>
-            <h2>Section 3.6 & 3.7.7: Fiscal Accounting, Intra-Year Seasonality (\Omega_{paga,m}, \Omega_{tax,m}), TCA_t & Short/Long Debt Rollover</h2>
+            <h2>Treasury and debt</h2>
           </div>
         </summary>
         <div class="equation-banner">
@@ -1483,7 +1246,7 @@
                 <th>SS Unemp+ERTE</th>
                 <th>SS Balance_t</th>
                 <th>La Hucha (Bn)</th>
-                <th>PGE Tax (Struct)</th>
+                <th>Budget tax (Struct)</th>
                 <th>Cash Tax (Seas)</th>
                 <th>Inherit Tax</th>
                 <th>Primary Spend</th>
@@ -1492,7 +1255,7 @@
                 <th>Total Def_t</th>
                 <th>TCA_t (Bn)</th>
                 <th>B_t^{short} Letras</th>
-                <th>B_t^{long} Bonos</th>
+                <th>B_t^{long} bonds</th>
                 <th>r̄_t^{debt}</th>
               </tr>
             </thead>
@@ -1506,7 +1269,7 @@
         <summary class="panel-header">
           <div class="panel-title-wrap">
             <span class="chevron">▾</span>
-            <h2>Section 5.5: Diegetic Diagnostic Telegraphing Feed (Memos, Press Leaks & Audits)</h2>
+            <h2>Memos, leaks and audits</h2>
           </div>
           <div class="panel-actions" onclick="event.stopPropagation();">
             <button class="sm-btn" onclick="toggleTableHeight('clues-feed', this)">Expand Full Height</button>
@@ -1588,7 +1351,7 @@
     ];
 
     const SPREAD_PARAMS_LEVERS = [
-      { key: "sovereign_debt_long_bonos_bn", src: "fiscal", label: "Long-Term Bonos B^{long} (Bn)", min: 400.0, max: 2400.0, step: 10.0, unit: "B" },
+      { key: "sovereign_debt_long_bonos_bn", src: "fiscal", label: "Long-Term bonds B^{long} (Bn)", min: 400.0, max: 2400.0, step: 10.0, unit: "B" },
       { key: "sovereign_debt_short_letras_bn", src: "fiscal", label: "Short-Term Letras B^{short} (Bn)", min: 50.0, max: 500.0, step: 5.0, unit: "B" },
       { key: "treasury_cash_account_bn", src: "fiscal", label: "Treasury Cash Account TCA_t (Bn)", min: 10.0, max: 80.0, step: 1.0, unit: "B" },
       { key: "debt_to_gdp_target_bar", src: "fiscal", label: "Debt Target Threshold b̄", min: 0.60, max: 1.30, step: 0.01, unit: "pct" },
@@ -1655,10 +1418,6 @@
 
     function fmtEur(val) {
       return Math.round(val).toLocaleString("en-US") + " €";
-    }
-
-    function toggleSidebar() {
-      document.getElementById("workspace-grid").classList.toggle("sidebar-collapsed");
     }
 
     function expandAllSections(openState) {
@@ -1785,11 +1544,6 @@
       return `${autoPercent(value).toFixed(digits)}%`;
     }
 
-    function politicalTone(value) {
-      const n = autoPercent(value);
-      return n >= 60 ? "tone-good" : (n >= 35 ? "tone-warn" : "tone-bad");
-    }
-
     function humanizeKey(value) {
       return String(value || "").replace(/_/g, " ").replace(/\b\w/g, ch => ch.toUpperCase());
     }
@@ -1809,16 +1563,6 @@
       if (detail && typeof detail.message === "string") return detail.message;
       if (data && typeof data.message === "string") return data.message;
       return fallback;
-    }
-
-    function switchExecutiveTab(tabName) {
-      ["briefing", "parliament", "stakeholders", "press"].forEach(name => {
-        const selected = name === tabName;
-        document.getElementById(`exec-panel-${name}`).hidden = !selected;
-        const button = document.getElementById(`exec-tab-btn-${name}`);
-        button.classList.toggle("active", selected);
-        button.setAttribute("aria-selected", String(selected));
-      });
     }
 
     function renderTrendChart(containerId, history, series, options = {}) {
@@ -1852,8 +1596,8 @@
       for (let i = 0; i <= 4; i++) {
         const value = max - i * (max - min) / 4;
         const y = top + i * plotH / 4;
-        grid += `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="#27364d" stroke-width="1" />`;
-        grid += `<text x="${left - 6}" y="${(y + 3).toFixed(1)}" fill="#7f8da3" font-size="9" text-anchor="end">${value.toFixed(Math.abs(max - min) < 10 ? 1 : 0)}</text>`;
+        grid += `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="#dce1dc" stroke-width="1" />`;
+        grid += `<text x="${left - 6}" y="${(y + 3).toFixed(1)}" fill="#62716e" font-size="9" text-anchor="end">${value.toFixed(Math.abs(max - min) < 10 ? 1 : 0)}</text>`;
       }
       if (min < 0 && max > 0) {
         const zeroY = yAt(0);
@@ -1876,29 +1620,14 @@
       container.innerHTML = `
         <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Monthly historical trend">
           ${grid}${paths}
-          <text x="${left}" y="${height - 6}" fill="#7f8da3" font-size="9">M${firstMonth}</text>
-          <text x="${width - right}" y="${height - 6}" fill="#7f8da3" font-size="9" text-anchor="end">M${lastMonth}</text>
+          <text x="${left}" y="${height - 6}" fill="#62716e" font-size="9">M${firstMonth}</text>
+          <text x="${width - right}" y="${height - 6}" fill="#62716e" font-size="9" text-anchor="end">M${lastMonth}</text>
         </svg>
         <div class="chart-legend">${legend}</div>`;
     }
 
     function isOpenCorrespondence(item) {
       return ["OPEN", "PENDING", "UNREAD"].includes(String(item.status || "").toUpperCase());
-    }
-
-    function hasOpenPromise(politics, stakeholderId) {
-      const person = (politicalViewCache.stakeholders || []).find(
-        item => String(item.stakeholder_id) === String(stakeholderId)
-      );
-      if (person) {
-        return (person.memory || []).some(entry =>
-          String(entry.kind || "").toUpperCase() === "PROMISE" && !entry.resolved
-        );
-      }
-      return (politics.correspondence || []).some(item =>
-        String(item.sender_id) === String(stakeholderId) && isOpenCorrespondence(item) &&
-        /promise|pledge|commitment/i.test(`${item.kind || ""} ${item.subject || ""}`)
-      );
     }
 
     function selectBill(index) {
@@ -1910,7 +1639,7 @@
 
     function renderVoteVisualization(politics, bill) {
       const container = document.getElementById("vote-visualization");
-      const preview = bill && (politics.vote_previews || {})[bill.bill_id];
+      const preview = bill && (bill.result || politics.vote_previews[bill.bill_id]);
       document.getElementById("vote-selected-label").textContent = bill ? bill.title : "Select a bill";
       if (!bill || !preview) {
         container.innerHTML = '<div class="empty-state">Introduce an ordinary bill to see its live whip count.</div>';
@@ -1919,20 +1648,11 @@
 
       const blocs = Object.values(politics.blocs || {});
       const seats = [];
-      blocs.forEach(bloc => {
-        const ayes = Math.max(0, Math.round(asNumber((preview.bloc_ayes || {})[bloc.bloc_id])));
-        const count = Math.max(0, Math.round(asNumber(bloc.seats)));
-        for (let i = 0; i < count; i++) {
-          seats.push({ color: bloc.color || "#38bdf8", status: i < ayes ? "aye" : "nay", name: bloc.short_name || bloc.name });
-        }
-      });
-      while (seats.length < 350) seats.push({ color: "#64748b", status: "nay", name: "Unallocated" });
-      seats.length = 350;
-      let abstentionsToPlace = Math.max(0, Math.round(asNumber(preview.abstentions)));
-      for (let i = seats.length - 1; i >= 0 && abstentionsToPlace > 0; i--) {
-        if (seats[i].status === "nay") {
-          seats[i].status = "abstain";
-          abstentionsToPlace--;
+      for(const bloc of blocs){
+        const yes = preview.bloc_ayes[bloc.bloc_id];
+        const abstain = preview.bloc_abstentions[bloc.bloc_id];
+        for(let i=0;i<bloc.seats;i++){
+          seats.push({color:bloc.color, status:i<yes?'aye':i<yes+abstain?'abstain':'nay', name:bloc.short_name});
         }
       }
       const rowCounts = [22, 26, 30, 34, 38, 40, 42, 44, 36, 38];
@@ -1947,39 +1667,41 @@
           const y = 214 - ry * Math.sin(angle);
           const seat = seats[seatIndex++];
           const opacity = seat.status === "aye" ? 1 : (seat.status === "abstain" ? 0.4 : 0.2);
-          const fill = seat.status === "abstain" ? "#cbd5e1" : seat.color;
+          const fill = seat.status === "abstain" ? "#74807f" : seat.color;
           circles += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.3" fill="${fill}" opacity="${opacity}"><title>${escapeHtml(seat.name)} · ${humanizeKey(seat.status)}</title></circle>`;
         }
       });
-      const passes = !!preview.passes;
-      const legend = blocs.map(bloc => `<span><i style="background:${escapeHtml(bloc.color || "#38bdf8")}"></i>${escapeHtml(bloc.short_name || bloc.name)} · ${asNumber(bloc.seats)}</span>`).join("");
+      const passes = preview.ayes > preview.nays;
+      const legend = blocs.map(bloc => `<span><i style="background:${escapeHtml(bloc.color)}"></i>${escapeHtml(bloc.short_name || bloc.name)} · ${asNumber(bloc.seats)}</span>`).join("");
       container.innerHTML = `
         <div class="vote-totals">
           <div class="vote-total"><strong class="pos">${Math.round(asNumber(preview.ayes))}</strong><span>Ayes</span></div>
           <div class="vote-total"><strong class="neg">${Math.round(asNumber(preview.nays))}</strong><span>Nays</span></div>
           <div class="vote-total"><strong class="warn">${Math.round(asNumber(preview.abstentions))}</strong><span>Abstentions</span></div>
-          <div class="vote-outcome ${passes ? "pos" : "neg"}">${passes ? "MAJORITY SECURED" : "SHORT OF MAJORITY"}<br><span style="color:var(--text-muted);font-weight:400;">176 ayes needed</span></div>
+          <div class="vote-outcome ${passes ? "pos" : "neg"}">${passes ? "MORE YES THAN NO" : "SHORT OF MAJORITY"}<br><span style="color:var(--text-muted);font-weight:400;">Yes must exceed no</span></div>
         </div>
         <svg class="seat-chart" viewBox="0 0 760 226" role="img" aria-label="350-seat live vote visualization">${circles}</svg>
         <div class="seat-legend">${legend}</div>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
-          <button class="sm-btn" onclick="whipSelectedBill()" ${bill.whip_used ? "disabled" : ""}>${bill.whip_used ? "Whip Already Deployed" : "Deploy Party Whip"}</button>
-          <span style="color:var(--text-muted);font-size:10px;">Whipping can improve discipline, but may damage trust.</span>
-        </div>`;
+        ${bill.result ? `<p>Final vote · Month ${bill.vote_month} · ${passes ? "Passed" : "Rejected"}</p>` :
+          `<div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
+          <button class="sm-btn" onclick="whipSelectedBill()" ${bill.whip_used || politics.political_capital < 8 || politics.campaign_status !== "ACTIVE" ? "disabled" : ""}>${bill.whip_used ? "Whip deployed" : "Deploy party whip · 8"}</button>
+          <span style="color:var(--text-muted);font-size:10px;">${preview.bloc_ayes.government_core === politics.blocs.government_core.seats ? "All UC deputies already back this bill." : "+12 UC support on this bill."} Costs cabinet cohesion.</span>
+        </div>`}`;
     }
 
     function renderParliament(politics) {
       const capital = asNumber(politics.political_capital);
+      renderParties(politics);
       politicalViewCache.catalog = Array.isArray(latestPayload.bill_catalog) ? latestPayload.bill_catalog : [];
       document.getElementById("bill-catalog").innerHTML = politicalViewCache.catalog.length ? politicalViewCache.catalog.map((bill, index) => {
-        const effects = (bill.effects || []).map(effect => `${escapeHtml(effect.target)} · ${escapeHtml(humanizeKey(effect.tier))} · ${escapeHtml(humanizeKey(effect.lag))}`).join("<br>");
+        const effects = (bill.effects || []).map(effect => `${escapeHtml(humanizeKey(effect.target.toLowerCase()))} · ${escapeHtml(humanizeKey(effect.tier.toLowerCase()))} · ${escapeHtml(humanizeKey(effect.lag.toLowerCase()))}`).join("<br>");
         const unaffordable = asNumber(bill.political_cost) > capital;
         const existing = (politics.bills || []).find(item =>
           item.definition_id === bill.definition_id &&
           ["IN_PARLIAMENT", "ENACTED"].includes(String(item.status || "").toUpperCase())
         );
         const unavailable = !!existing;
-        const disabled = unaffordable || unavailable;
+        const disabled = unaffordable || unavailable || politics.campaign_status !== "ACTIVE";
         const statusTag = existing
           ? `<span class="mini-tag ${String(existing.status).toUpperCase() === "ENACTED" ? "good" : "warn"}">${escapeHtml(humanizeKey(existing.status))}</span>`
           : "";
@@ -1992,65 +1714,44 @@
             <p class="bill-summary">${escapeHtml(bill.summary)}</p>
             <div style="display:flex;gap:5px;flex-wrap:wrap;"><div class="mini-tag info">${asNumber(bill.political_cost).toFixed(0)} political capital</div>${statusTag}</div>
             <div class="bill-effects">${effects || "No macroeconomic bridge effects listed."}</div>
-            <div style="color:var(--text-muted);font-size:9.5px;margin-bottom:9px;">Sponsors: ${escapeHtml((bill.sponsors || []).join(" · ") || "Cross-bloc")}</div>
+            <div style="color:var(--text-muted);font-size:9.5px;margin-bottom:9px;">Sponsors: ${escapeHtml((bill.sponsors || []).map(id=>politics.stakeholders[id]?.name||id).join(" · ") || "Cross-bloc")}</div>
             <div class="bill-actions">
               <label class="urgent-toggle" title="Assert urgent necessity for accelerated or decree action"><input type="checkbox" id="bill-urgent-${index}"> Urgent necessity</label>
-              <button class="sm-btn" onclick="introduceBill(${index}, 'ordinary')" ${disabled ? "disabled" : ""}>${unavailable ? "On Docket" : "Table Bill"}</button>
-              <button class="sm-btn danger-btn" onclick="introduceBill(${index}, 'decree')" ${disabled ? "disabled" : ""}>${unavailable ? "Already Introduced" : "Issue Decree"}</button>
+              <button class="sm-btn" onclick="reviewBill(${index}, 'ordinary')" ${disabled ? "disabled" : ""}>${unavailable ? "On Docket" : "Table Bill"}</button>
+              <button class="sm-btn danger-btn" onclick="reviewBill(${index}, 'decree')" ${politics.campaign_status !== "ACTIVE" || unavailable || capital < bill.political_cost * 1.15 ? "disabled" : ""}>${unavailable ? "Already Introduced" : "Decree · " + (bill.political_cost * 1.15).toFixed(1)}</button>
             </div>
           </article>`;
       }).join("") : '<div class="empty-state">No bills available.</div>';
 
       politicalViewCache.bills = (politics.bills || []).slice().sort((a, b) => asNumber(b.introduced_month) - asNumber(a.introduced_month));
       const previewBills = politicalViewCache.bills.filter(bill => (politics.vote_previews || {})[bill.bill_id]);
-      if (!previewBills.some(bill => bill.bill_id === selectedBillId)) selectedBillId = previewBills.length ? previewBills[0].bill_id : null;
+      const recorded = politicalViewCache.bills.filter(bill => bill.result);
+      if (![...previewBills, ...recorded].some(bill => bill.bill_id === selectedBillId)) {
+        selectedBillId = (previewBills[0] || recorded[0])?.bill_id ?? null;
+      }
       document.getElementById("exec-bill-count").textContent = String(previewBills.length);
       document.getElementById("active-bill-list").innerHTML = politicalViewCache.bills.length ? politicalViewCache.bills.map((bill, index) => `
         <button class="active-bill ${bill.bill_id === selectedBillId ? "selected" : ""}" onclick="selectBill(${index})">
           <span class="active-bill-title">${escapeHtml(bill.title)}</span>
           <span class="active-bill-meta"><span>${escapeHtml(humanizeKey(bill.route))} · M${asNumber(bill.introduced_month)}</span><span class="${String(bill.status).includes("REJECT") ? "neg" : (String(bill.status).includes("ENACT") || String(bill.status).includes("PASS") ? "pos" : "warn")}">${escapeHtml(humanizeKey(bill.status))}${bill.vote_month != null ? ` · vote M${bill.vote_month}` : ""}</span></span>
-        </button>`).join("") : '<div class="empty-state">No legislation introduced. Choose a route from the catalogue above.</div>';
+        </button>`).join("") : '<div class="empty-state">Choose a bill from the catalogue to start negotiations.</div>';
       renderVoteVisualization(politics, politicalViewCache.bills.find(bill => bill.bill_id === selectedBillId));
 
-      const selectedPreview = selectedBillId ? (politics.vote_previews || {})[selectedBillId] : null;
-      document.getElementById("parliament-bloc-list").innerHTML = Object.values(politics.blocs || {}).map(bloc => {
+      document.getElementById("party-positions").textContent = politics.election ? "Outgoing Congress" : "Party positions";
+      const selectedPreview = politics.vote_previews[selectedBillId] || politicalViewCache.bills.find(b => b.bill_id === selectedBillId)?.result;
+      document.getElementById("parliament-bloc-list").innerHTML = Object.values(politics.blocs || {}).map((bloc, index) => {
         const support = selectedPreview && selectedPreview.bloc_support ? selectedPreview.bloc_support[bloc.bloc_id] : bloc.support;
-        return `<div class="bloc-item" style="--bloc-color:${escapeHtml(bloc.color || "#38bdf8")}">
+        return `<div class="bloc-item" style="--bloc-color:${escapeHtml(bloc.color)}">
           <div class="bloc-item-head"><strong>${escapeHtml(bloc.short_name || bloc.name)}</strong><span>${asNumber(bloc.seats)} seats</span></div>
-          <div class="bloc-item-meta">${bloc.government ? '<span class="pos">Government</span>' : "Opposition"} · Discipline ${percentLabel(bloc.discipline)}</div>
-          <div class="meter-row"><span>Support</span><div class="meter"><span style="--meter-value:${Math.max(0, Math.min(100, autoPercent(support)))}%"></span></div><span>${autoPercent(support).toFixed(0)}</span></div>
+          <div class="bloc-item-meta">${selectedPreview ? escapeHtml(selectedPreview.bloc_line[bloc.bloc_id]) + ' · ' + selectedPreview.bloc_ayes[bloc.bloc_id]+' yes' : partyRole(bloc)} · ${percentLabel(bloc.discipline)} discipline</div>
+          <div class="meter-row"><span>Support</span><div class="meter"><span style="--meter-value:${Math.max(0, Math.min(100, support))}%"></span></div><span>${support.toFixed(1)}</span></div>
+          <button class="sender" onclick="openDelegation(${index})">${bloc.territory && politics.vote_previews[selectedBillId]?'Negotiate':'Meet contacts'} →</button>
         </div>`;
       }).join("");
     }
 
     function renderStakeholders(politics) {
-      politicalViewCache.stakeholders = Object.values(politics.stakeholders || {}).sort((a, b) => asNumber(b.leverage_weight) - asNumber(a.leverage_weight));
-      const blocNames = {};
-      Object.values(politics.blocs || {}).forEach(bloc => { blocNames[bloc.bloc_id] = bloc.short_name || bloc.name; });
-      document.getElementById("stakeholder-grid").innerHTML = politicalViewCache.stakeholders.length ? politicalViewCache.stakeholders.map((person, index) => {
-        const trust = autoPercent(person.trust_score);
-        const satisfaction = autoPercent(person.ideological_satisfaction);
-        const openPromise = hasOpenPromise(politics, person.stakeholder_id);
-        const memory = (person.memory || []).slice(-1)[0];
-        return `<article class="stakeholder-card">
-          <div class="stakeholder-head">
-            <div><h4>${escapeHtml(person.name)}</h4><div class="stakeholder-role">${escapeHtml(person.role)} · ${escapeHtml(person.faction)}</div></div>
-            <span class="stakeholder-leverage" title="Leverage weight">◆ ${asNumber(person.leverage_weight).toFixed(1)}</span>
-          </div>
-          <div class="meter-row"><span>Trust</span><div class="meter"><span style="--meter-value:${Math.max(0, Math.min(100, trust))}%;--meter-color:${trust < 35 ? "var(--danger)" : (trust < 60 ? "var(--warning)" : "var(--positive)")}"></span></div><span>${trust.toFixed(0)}</span></div>
-          <div class="meter-row"><span>Satisfaction</span><div class="meter"><span style="--meter-value:${Math.max(0, Math.min(100, satisfaction))}%;--meter-color:${satisfaction < 35 ? "var(--danger)" : "var(--accent)"}"></span></div><span>${satisfaction.toFixed(0)}</span></div>
-          <div class="red-lines">Red lines: ${escapeHtml((person.red_lines || []).join(" · ") || "None declared")}</div>
-          <div style="color:var(--text-muted);font-size:9.5px;">Linked bloc: ${escapeHtml(blocNames[person.linked_bloc] || person.linked_bloc || "Independent")} · Last contact: ${person.last_contacted_month == null ? "Never" : `M${person.last_contacted_month}`}</div>
-          <div class="stakeholder-memory">${memory ? `“${escapeHtml(memory)}”` : "No recent meeting memory."}</div>
-          <div class="meeting-controls">
-            <select id="meeting-approach-${index}" aria-label="Meeting approach for ${escapeHtml(person.name)}"><option value="listen">Listen</option><option value="conciliate">Conciliate</option><option value="pressure">Pressure</option></select>
-            <button class="sm-btn" onclick="meetStakeholder(${index})">Hold Meeting</button>
-            <button class="sm-btn" style="background:#4f46e5;color:#fff;" onclick="chatWithStakeholder(${index})">💬 Speak</button>
-          </div>
-          ${openPromise ? `<button class="sm-btn promise-btn" onclick="promiseStakeholder(${index})">Honour Open Promise</button>` : ""}
-        </article>`;
-      }).join("") : '<div class="empty-state">No stakeholder contacts available.</div>';
-
+      politicalViewCache.stakeholders = Object.values(politics.stakeholders);
       politicalViewCache.correspondence = (politics.correspondence || []).slice().sort((a, b) => asNumber(b.month) - asNumber(a.month));
       const senderNames = {};
       politicalViewCache.stakeholders.forEach(person => { senderNames[person.stakeholder_id] = person.name; });
@@ -2061,9 +1762,9 @@
         return `<article class="inbox-item ${open ? "open" : ""}">
           <div class="inbox-meta"><span>M${asNumber(item.month)} · ${escapeHtml(humanizeKey(item.kind))}</span><span class="${open ? "warn" : "pos"}">${escapeHtml(humanizeKey(item.status))}</span></div>
           <h4>${escapeHtml(item.subject)}</h4>
-          <div style="color:#cbd5e1;font-size:10px;margin-bottom:5px;">From ${escapeHtml(senderNames[item.sender_id] || item.sender_id)}</div>
+          <button class="sender" onclick="openSender(${index})">From ${escapeHtml(senderNames[item.sender_id] || item.sender_id)} ↗</button>
           <div class="inbox-body">${escapeHtml(item.body)}</div>
-          ${open ? `<div class="inbox-actions"><button class="sm-btn" onclick="respondCorrespondence(${index}, 'delegate')">Delegate</button><button class="sm-btn primary" onclick="respondCorrespondence(${index}, 'meeting')">Meeting</button><button class="sm-btn danger-btn" onclick="respondCorrespondence(${index}, 'dismiss')">Dismiss</button></div>` : ""}
+          ${open ? `<div class="inbox-actions"><button class="sm-btn" onclick="respondCorrespondence(${index}, 'delegate')">Delegate · 1</button><button class="sm-btn primary" onclick="respondCorrespondence(${index}, 'meeting')">Meeting · 3</button><button class="sm-btn danger-btn" onclick="respondCorrespondence(${index}, 'dismiss')">Dismiss · −3 trust</button></div>` : ""}
         </article>`;
       }).join("") : '<div class="empty-state">The executive inbox is clear.</div>';
     }
@@ -2095,8 +1796,8 @@
         const blocNames = {};
         Object.values(politics.blocs || {}).forEach(bloc => { blocNames[bloc.bloc_id] = bloc.short_name || bloc.name; });
         const parties = [...new Set([...Object.keys(election.vote_shares || {}), ...Object.keys(election.seats || {})])];
-        electionContainer.innerHTML = `<div class="election-hero"><h3>${escapeHtml(humanizeKey(election.outcome || "Election certified"))}</h3><p>Government coalition: ${asNumber(election.government_coalition_seats)} / 350 seats · ${asNumber(election.government_coalition_seats) >= 176 ? "Parliamentary majority" : "Minority mandate"}</p></div>
-          <div style="margin-top:10px;"><div class="result-row" style="color:var(--text-muted);font-size:9px;"><span>BLOC</span><span>VOTE</span><span>SEATS</span></div>${parties.map(party => `<div class="result-row"><strong>${escapeHtml(blocNames[party] || party)}</strong><span>${percentLabel((election.vote_shares || {})[party], 1)}</span><span>${asNumber((election.seats || {})[party])}</span></div>`).join("")}</div>`;
+        electionContainer.innerHTML = `<div class="election-hero"><h3>${escapeHtml(humanizeKey(election.outcome || "Election certified"))}</h3><p>Unión Cívica · ${election.government_coalition_seats} seats. Potential partners · ${election.partner_seats} seats. Absolute majority · 176.</p></div>
+          <div style="margin-top:10px;"><div class="result-row" style="color:var(--text-muted);font-size:9px;"><span>BLOC</span><span>VOTE</span><span>SEATS</span></div>${parties.map(party => `<div class="result-row"><strong>${escapeHtml(blocNames[party] || party)}</strong><span>${Number(election.vote_shares[party]).toFixed(1)+"%"}</span><span>${asNumber((election.seats || {})[party])}</span></div>`).join("")}</div>`;
       } else {
         const remaining = Math.max(0, asNumber(politics.election_month, 48) - asNumber(politics.month_tick));
         electionContainer.innerHTML = `<div class="election-hero"><h3>${remaining ? `${remaining} months to the ballot` : "Awaiting certification"}</h3><p>Election day is scheduled for month ${asNumber(politics.election_month, 48)}. Vote shares, seat allocations and the governing mandate will appear here.</p></div>`;
@@ -2114,95 +1815,90 @@
         return;
       }
       workspace.style.display = "block";
-      const month = asNumber(politics.month_tick);
-      const electionMonth = asNumber(politics.election_month, 48);
-      const monthsLeft = Math.max(0, electionMonth - month);
-      document.getElementById("executive-campaign-status").textContent = humanizeKey(politics.campaign_status || "Governing");
-      document.getElementById("executive-election-label").textContent = politics.election ? `Mandate settled · ${politics.election.outcome || "results certified"}` : (monthsLeft ? `${monthsLeft} months until the general election` : "Election results pending certification");
-
-      const kpis = [
-        ["capital", politics.political_capital, `${asNumber(politics.political_capital).toFixed(0)}`, "Available to spend"],
-        ["cohesion", politics.government_cohesion, percentLabel(politics.government_cohesion), "Cabinet & coalition unity"],
-        ["approval", politics.government_approval, percentLabel(politics.government_approval), "National polling"],
-        ["legitimacy", politics.institutional_legitimacy, percentLabel(politics.institutional_legitimacy), "Constitutional resilience"],
-      ];
-      kpis.forEach(([key, raw, label, sub]) => {
-        document.getElementById(`pol-kpi-${key}`).textContent = label;
-        document.getElementById(`pol-kpi-${key}-sub`).textContent = sub;
-        document.getElementById(`pol-kpi-${key}-card`).className = `political-kpi ${politicalTone(raw)}`;
-      });
-      document.getElementById("pol-kpi-election").textContent = politics.election ? "DONE" : `M${electionMonth}`;
-      document.getElementById("pol-kpi-election-sub").textContent = politics.election ? "Results certified" : `${monthsLeft} months remaining`;
-      document.getElementById("pol-kpi-election-card").className = `political-kpi ${monthsLeft <= 6 && !politics.election ? "tone-warn" : ""}`;
-      document.getElementById("pol-kpi-record").textContent = `${asNumber(politics.laws_enacted)} / ${asNumber(politics.laws_rejected)}`;
-      document.getElementById("pol-kpi-record-sub").textContent = `Enacted / rejected · ${asNumber(politics.decrees_issued)} decrees`;
-      document.getElementById("briefing-month-label").textContent = `Month ${month} · confidential`;
-
-      const briefing = Array.isArray(politics.briefing) ? politics.briefing : [];
+      const month = politics.month_tick;
+      const monthsLeft = politics.election_month - month;
+      document.getElementById("briefing-month-label").textContent = "Month " + month;
+      renderOffice(data);
+      // Live metrics and vote projections above supersede the start-of-month snapshot.
+      const briefing = politics.briefing.filter(line => !/^(CONGRESS|TERM|FLASH) —/.test(line));
+      const current = data.current;
+      if (month) briefing.push(`Annual growth ${(current.real_gdp_growth_annual*100).toFixed(1)}% · Inflation ${(current.headline_cpi_annual*100).toFixed(1)}% · Unemployment ${(current.unemployment_rate*100).toFixed(1)}%`);
       document.getElementById("chief-briefing-list").innerHTML = briefing.length ? briefing.map(item => `<div class="briefing-item">${escapeHtml(item)}</div>`).join("") : '<div class="empty-state">No urgent notes from the chief of staff this month.</div>';
       const risks = [];
       const addRisk = (level, text) => risks.push(`<span class="risk-chip ${level}">${escapeHtml(text)}</span>`);
-      if (autoPercent(politics.government_cohesion) < 35) addRisk("bad", "Coalition fracture risk");
-      else if (autoPercent(politics.government_cohesion) < 60) addRisk("warn", "Cohesion needs attention");
-      if (autoPercent(politics.institutional_legitimacy) < 40) addRisk("bad", "Institutional stress");
-      if (autoPercent(politics.government_approval) < 35) addRisk("bad", "Approval critical");
-      else if (autoPercent(politics.government_approval) >= 60) addRisk("good", "Public mandate resilient");
+      if (Number(politics.government_cohesion) < 35) addRisk("bad", "Coalition fracture risk");
+      else if (Number(politics.government_cohesion) < 60) addRisk("warn", "Cohesion needs attention");
+      if (Number(politics.institutional_legitimacy) < 40) addRisk("bad", "Institutional stress");
+      if (Number(politics.government_approval) < 35) addRisk("bad", "Approval critical");
+      else if (Number(politics.government_approval) >= 60) addRisk("good", "Public mandate resilient");
       if (asNumber(politics.political_capital) < 15) addRisk("warn", "Limited political capital");
       const failingWhipCounts = Object.values(politics.vote_previews || {}).filter(preview => !preview.passes).length;
       if (failingWhipCounts) addRisk("warn", `${failingWhipCounts} bill${failingWhipCounts === 1 ? "" : "s"} short of a majority`);
       const challengedDecrees = (politics.bills || []).filter(bill => bill.court_challenge_month != null && String(bill.status).toUpperCase() === "ENACTED").length;
       if (challengedDecrees) addRisk("bad", `${challengedDecrees} decree court challenge${challengedDecrees === 1 ? "" : "s"}`);
       if (monthsLeft <= 6 && !politics.election) addRisk("warn", "Election endgame");
-      if (!risks.length) addRisk("good", "No immediate governing red alerts");
+      if (!risks.length) addRisk("good", "No urgent risks");
       document.getElementById("political-risk-list").innerHTML = risks.join("");
       const actionLog = (politics.action_log || []).slice().reverse().slice(0, 8);
       document.getElementById("political-action-log").innerHTML = actionLog.length ? actionLog.map(item => `<div class="action-log-item">${escapeHtml(item)}</div>`).join("") : '<div class="empty-state">No executive actions recorded.</div>';
 
       renderTrendChart("macro-trend-chart", data.history || [], [
-        { label: "Real GDP growth", color: "#34d399", value: row => asNumber(row.real_gdp_growth_annual) * 100 },
-        { label: "Unemployment", color: "#fbbf24", value: row => asNumber(row.unemployment_rate) * 100 },
-        { label: "CPI inflation", color: "#f87171", value: row => asNumber(row.headline_cpi_annual) * 100 },
+        { label: "Real GDP growth", color: "#198059", value: row => asNumber(row.real_gdp_growth_annual) * 100 },
+        { label: "Unemployment", color: "#a66816", value: row => asNumber(row.unemployment_rate) * 100 },
+        { label: "CPI inflation", color: "#b93c36", value: row => asNumber(row.headline_cpi_annual) * 100 },
       ], { forceZero: true });
       const politicalHistory = (data.political_history || []).slice();
       if (politicalHistory.length && asNumber(politicalHistory[politicalHistory.length - 1].month_tick, -1) !== month) politicalHistory.push(politics);
       if (!politicalHistory.length) politicalHistory.push(politics);
       renderTrendChart("political-trend-chart", politicalHistory, [
-        { label: "Approval", color: "#38bdf8", value: row => autoPercent(row.government_approval) },
-        { label: "Cohesion", color: "#a78bfa", value: row => autoPercent(row.government_cohesion) },
-        { label: "Legitimacy", color: "#34d399", value: row => autoPercent(row.institutional_legitimacy) },
-        { label: "Capital", color: "#fbbf24", value: row => autoPercent(row.political_capital) },
+        { label: "Approval", color: "#176052", value: row => Number(row.government_approval) },
+        { label: "Cohesion", color: "#436fa1", value: row => Number(row.government_cohesion) },
+        { label: "Legitimacy", color: "#198059", value: row => Number(row.institutional_legitimacy) },
+        { label: "Capital", color: "#a66816", value: row => Number(row.political_capital) },
       ]);
 
       renderParliament(politics);
       renderStakeholders(politics);
       renderPressAndLegacy(politics);
+      for (const id of ["exec-bill-count", "exec-inbox-count"]) {
+        const counter = document.getElementById(id);
+        counter.hidden = counter.textContent === "0";
+      }
+      refreshPeople();
+      updatePage();
     }
 
-    async function politicsRequest(endpoint, body, successMessage) {
+    async function campaignRequest(endpoint, body, successMessage) {
+      if (busy) return null;
+      setBusy(true);
       const workspace = document.getElementById("executive-workspace");
       workspace.setAttribute("aria-busy", "true");
       try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        let data = null;
-        try { data = await res.json(); } catch (_) { data = null; }
-        if (!res.ok) {
-          showPlayerNotice(apiErrorMessage(data, "The executive action was rejected."), true);
-          await fetchState();
-          return null;
+        let data;
+        for (const payload of Array.isArray(body) ? body : [body]) {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          data = await res.json().catch(() => null);
+          if (!res.ok) {
+            showPlayerNotice(apiErrorMessage(data, "The action was rejected."), true);
+            await fetchState();
+            return null;
+          }
         }
+        if (data?.full_state) data = data.full_state;
         if (!data || !data.current) throw new Error("The server returned an invalid executive payload.");
         syncControlsFromState(data);
         renderDashboard(data);
-        showPlayerNotice(successMessage);
+        if (successMessage) showPlayerNotice(successMessage);
         return data;
       } catch (error) {
         showPlayerNotice(`Executive action failed: ${error.message || "network error"}`, true);
         return null;
       } finally {
+        setBusy(false);
         workspace.removeAttribute("aria-busy");
       }
     }
@@ -2211,7 +1907,7 @@
       const definition = politicalViewCache.catalog[index];
       if (!definition) return;
       const urgent = !!(document.getElementById(`bill-urgent-${index}`) || {}).checked;
-      politicsRequest("/api/politics/bill", {
+      return campaignRequest("/api/politics/bill", {
         definition_id: definition.definition_id,
         route,
         urgent_necessity: urgent,
@@ -2220,74 +1916,12 @@
 
     function whipSelectedBill() {
       const bill = politicalViewCache.bills.find(item => item.bill_id === selectedBillId);
-      if (bill) politicsRequest("/api/politics/whip", { bill_id: bill.bill_id }, `Whip deployed on ${bill.title}.`);
-    }
-
-    function meetStakeholder(index) {
-      const person = politicalViewCache.stakeholders[index];
-      const approach = document.getElementById(`meeting-approach-${index}`);
-      if (person && approach) politicsRequest("/api/politics/meeting", {
-        stakeholder_id: person.stakeholder_id,
-        approach: approach.value,
-      }, `${approach.options[approach.selectedIndex].text} meeting held with ${person.name}.`);
-    }
-
-    function promiseStakeholder(index) {
-      const person = politicalViewCache.stakeholders[index];
-      if (person) politicsRequest("/api/politics/promise", { stakeholder_id: person.stakeholder_id }, `Promise recorded with ${person.name}.`);
-    }
-
-    async function chatWithStakeholder(index) {
-      const person = politicalViewCache.stakeholders[index];
-      if (!person) return;
-      const msg = prompt(`Speak directly to ${person.name} (${person.role}):\nState your position or proposal:`);
-      if (!msg || !msg.trim()) return;
-
-      try {
-        const res = await fetch("/api/dmaster/meeting/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ stakeholder_id: person.stakeholder_id, message: msg.trim(), history: [] }),
-        });
-        const data = await res.json();
-        alert(`${person.name} responds:\n\n"${data.reply}"\n\nTrust: ${data.trust_score.toFixed(0)}/100 | Satisfaction: ${data.ideological_satisfaction.toFixed(0)}/100${data.extracted_commitment ? '\nCommitment noted: ' + data.extracted_commitment : ''}`);
-        if (data.full_state) {
-          applyState(data.full_state);
-        }
-      } catch (err) {
-        alert("Conversation failed: " + err.message);
-      }
-    }
-
-    async function draftCustomBill() {
-      const title = prompt("Enter Custom Bill Title (e.g. Ley de Vivienda Joven y Alquiler):");
-      if (!title || !title.trim()) return;
-      const text = prompt("Enter Bill Text or Clauses:\n(Describe the policy, targets, subsidies, or regulations in natural language)");
-      if (!text || !text.trim()) return;
-      const isDecree = confirm("Issue as an Emergency Decree (Real Decreto-Ley)?\nOK for Decree (immediate effect), Cancel for Ordinary Bill (3 months).");
-
-      try {
-        const res = await fetch("/api/dmaster/bill/introduce", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: title.trim(), text: text.trim(), route: isDecree ? "decree" : "ordinary" }),
-        });
-        if (!res.ok) {
-          const err = await res.json();
-          alert("Could not introduce bill: " + (err.detail || JSON.stringify(err)));
-          return;
-        }
-        const data = await res.json();
-        alert(`Bill '${title}' successfully introduced into the legislative process!`);
-        applyState(data);
-      } catch (err) {
-        alert("Drafting failed: " + err.message);
-      }
+      if (bill) campaignRequest("/api/politics/whip", { bill_id: bill.bill_id }, `Whip deployed on ${bill.title}.`);
     }
 
     function respondCorrespondence(index, response) {
       const item = politicalViewCache.correspondence[index];
-      if (item) politicsRequest("/api/politics/correspondence", {
+      if (item) campaignRequest("/api/politics/correspondence", {
         correspondence_id: item.correspondence_id,
         response,
       }, `Correspondence ${({ delegate: "delegated", meeting: "escalated to a meeting", dismiss: "dismissed" })[response] || "updated"}.`);
@@ -2326,8 +1960,7 @@
         groups[program][input.dataset.indexField] = input;
         return groups;
       }, {});
-      let latest = null;
-      for (const [program, fields] of Object.entries(rules)) {
+      const payloads = Object.entries(rules).map(([program, fields]) => {
         const body = {
           program,
           real_driver: fields.driver.value,
@@ -2336,18 +1969,9 @@
           cost_inflation_premium: Math.max(0, parseFloat(fields.premium.value || "0")) / 100,
           enabled: fields.enabled.checked,
         };
-        const response = await fetch("/api/budget/indexation", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-        });
-        const data = await response.json();
-        if (!response.ok) {
-          const detail = data.detail;
-          alert(typeof detail === "string" ? detail : detail?.message || "Indexation rule rejected.");
-          return;
-        }
-        latest = data;
-      }
-      if (latest) { syncControlsFromState(latest); renderDashboard(latest); }
+        return body;
+      });
+      await campaignRequest("/api/budget/indexation", payloads, "Indexation rules saved.");
     }
 
     function renderDashboard(data) {
@@ -2358,9 +1982,8 @@
       const exp = cur.expectations;
 
       const m = cur.month_tick;
-      const yr = Math.floor((m - 1) / 12) + 1;
-      const qtr = Math.floor(((m - 1) % 12) / 3) + 1;
-      document.getElementById("month-badge").textContent = m === 0 ? "MONTH 0 (BASELINE)" : `MONTH ${m} (Y${yr} Q${qtr})`;
+      const yr = Math.max(1, Math.ceil(m / 12));
+      document.getElementById("month-badge").textContent = `Year ${yr} · Month ${m}`;
       document.getElementById("pop-summary-label").textContent = `Total Population: ${cur.total_population_millions.toFixed(2)}M | Active Labor Force: ${cur.active_labor_force_millions.toFixed(2)}M`;
 
       const regimeBadge = document.getElementById("regime-badge");
@@ -2371,7 +1994,7 @@
         regimeBadge.textContent = "BOND MARKET STRESS";
         regimeBadge.className = "badge danger";
       } else {
-        regimeBadge.textContent = "CONSTITUTIONAL NORMALCY";
+        regimeBadge.textContent = "";
         regimeBadge.className = "badge";
       }
 
@@ -2542,7 +2165,7 @@
       document.getElementById("budget-proposal-status").textContent = prop ? prop.status : "NONE";
       document.getElementById("budget-proposal-sub").textContent = prop
         ? `Proposed Y${prop.proposed_year} · draft M${prop.created_month}${prop.vote_month ? ` · vote M${prop.vote_month}` : ""}`
-        : `Calendar month ${f.calendar_month} · October drafts next-year PGE`;
+        : `Calendar month ${f.calendar_month} · October drafts next year’s budget`;
       const balEl = document.getElementById("budget-forecast-balance");
       const bal = Number(bp.forecast_balance_bn || 0);
       balEl.textContent = `${bal >= 0 ? "+" : ""}${bal.toFixed(1)}B €`;
@@ -2566,7 +2189,7 @@
         alertEl.style.display = "block";
         alertEl.innerHTML = bpPhase === "TROIKA"
           ? "<strong>Troika programme:</strong> discretionary appropriations follow the bounded external adjustment path. Ordinary spending and tax levers are locked."
-          : "<strong>Prorogation:</strong> the last approved real baseline and tax schedule are rolled over. Ordinary spending and tax levers are locked until a new PGE is approved.";
+          : "<strong>Prorogation:</strong> the last approved real baseline and tax schedule are rolled over. Ordinary spending and tax levers are locked until a new budget is approved.";
       } else {
         alertEl.style.display = "none";
       }
@@ -2603,7 +2226,7 @@
       const surcharge = Number(f.automatic_fiscal_surcharge_gdp || 0);
       document.getElementById("budget-note").textContent =
         (b.last_outcome ? `${b.last_outcome}. ` : "") +
-        `Automatic rules: ${b.enabled ? "ON" : "OFF"} · December auto-approval: ${b.auto_approve ? "ON" : "OFF"}` +
+        `Automatic rules: ${b.enabled ? "ON" : "OFF"} · December vote: ${b.auto_approve ? "ON" : "OFF"}` +
         (surcharge > 0
           ? ` · Stability-rule surcharge: ${(surcharge * 100).toFixed(2)}% of GDP (${(f.automatic_fiscal_surcharge_revenue_bn || 0).toFixed(2)}B/month)`
           : " · Stability-rule surcharge: 0.00% of GDP") +
@@ -2674,30 +2297,6 @@
       renderDashboard(data);
     }
 
-    async function stepMonths(months) {
-      const res = await fetch("/api/step", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ months }),
-      });
-      const data = await res.json();
-      syncControlsFromState(data);
-      renderDashboard(data);
-    }
-
-    async function resetSim() {
-      const seed = parseInt(document.getElementById("seed-input").value || "42", 10);
-      const enable_stochastic_shocks = document.getElementById("stochastic-toggle").checked;
-      const res = await fetch("/api/reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seed, enable_stochastic_shocks }),
-      });
-      const data = await res.json();
-      syncControlsFromState(data);
-      renderDashboard(data);
-    }
-
     async function applyLevers() {
       const payload = {
         enable_stochastic_shocks: document.getElementById("stochastic-toggle").checked,
@@ -2711,20 +2310,7 @@
           payload[d.key] = parseFloat(el.value);
         }
       });
-      const res = await fetch("/api/levers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const detail = data.detail || {};
-        alert(detail.message || detail || "Lever update rejected.");
-        await fetchState();
-        return;
-      }
-      syncControlsFromState(data);
-      renderDashboard(data);
+      await campaignRequest("/api/levers", payload, "Policy controls updated.");
     }
 
     async function budgetAction(action) {
@@ -2734,19 +2320,7 @@
       } else if (action === "set_enabled") {
         body.enabled = document.getElementById("budget-enabled-toggle").checked;
       }
-      const res = await fetch("/api/budget/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const detail = data.detail;
-        alert(typeof detail === "string" ? detail : (detail && detail.message) || "Budget action rejected.");
-        return;
-      }
-      syncControlsFromState(data);
-      renderDashboard(data);
+      await campaignRequest("/api/budget/action", body, "Budget updated.");
     }
 
     async function injectClampedPolicy() {
@@ -2767,13 +2341,7 @@
           trigger_delay_months: 1,
         };
       }
-      const res = await fetch("/api/clamped-policy", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      renderDashboard(data);
+      await campaignRequest("/api/clamped-policy", body, "Policy scheduled.");
     }
 
     async function runPreset(name) {
@@ -2840,7 +2408,7 @@
             diegetic_diagnostic_clue: {
               channel: "INVESTIGATIVE_PRESS",
               source_agent: "Agent_Bond_Vigilante",
-              headline_or_memo: "Financial Daily: Bond vigilantes dump 10-year Spanish Bonos following unfunded spending signals; Prima de Riesgo spikes.",
+              headline_or_memo: "Financial Daily: Bond vigilantes dump 10-year government bonds following unfunded spending signals; sovereign spread spikes.",
               trigger_delay_months: 1
             }
           },
@@ -2854,16 +2422,7 @@
         ];
       }
 
-      let latestData = null;
-      for (const p of payloads) {
-        const res = await fetch("/api/clamped-policy", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(p),
-        });
-        latestData = await res.json();
-      }
-      if (latestData) renderDashboard(latestData);
+      await campaignRequest("/api/clamped-policy", payloads, "Scenario effects scheduled.");
     }
 
     buildLeverDOM("spending-levers-container", SPENDING_LEVERS);
@@ -2876,7 +2435,8 @@
     buildLeverDOM("housing-exp-container", HOUSING_EXP_LEVERS);
     buildLeverDOM("exogenous-levers-container", EXOGENOUS_LEVERS);
     buildLeverDOM("ecb-ou-params-container", ECB_OU_PARAMS_LEVERS);
-    fetchState();
   </script>
+  <script src="/static/people.js"></script>
+  <script src="/static/office.js"></script>
 </body>
 </html>

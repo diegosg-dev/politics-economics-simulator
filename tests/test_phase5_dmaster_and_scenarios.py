@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import unittest
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from src.game.campaign import Campaign
@@ -21,6 +22,7 @@ from src.dmaster import (
 class TestPhase5DMasterAndScenarios(unittest.TestCase):
     def setUp(self) -> None:
         self.client = TestClient(app)
+        self.client.post("/api/reset", json={"seed": 42, "enable_stochastic_shocks": False})
 
     def test_01_dialectical_swarm_symmetric_activation(self) -> None:
         """Verify rent cap triggers Cobra without supply compact, and Synergy with high capacity."""
@@ -68,6 +70,40 @@ class TestPhase5DMasterAndScenarios(unittest.TestCase):
         self.assertIn("reply", res)
         self.assertGreater(res["trust_score"], initial_trust)
         self.assertIsNotNone(res["extracted_commitment"])
+
+    @patch.dict("os.environ", {"DMASTER_FORCE_OFFLINE": "1"})
+    def test_conversation_history_is_scoped_and_bounded(self) -> None:
+        url = "/api/dmaster/meeting/chat"
+        body = {"stakeholder_id": "chief_staff", "message": "What are your priorities?"}
+        first = self.client.post(url, json=body).json()
+        for _ in range(8):
+            follow_up = self.client.post(url, json=body).json()
+            self.assertEqual(follow_up["trust_score"], first["trust_score"])
+        people = self.client.get("/api/state").json()["politics"]["stakeholders"]
+        self.assertEqual(len(people["chief_staff"]["conversation"]), 8)
+        self.assertFalse(people["regional_baron"]["conversation"])
+        data = self.client.post("/api/step", json={"months": 1}).json()
+        current = data["politics"]["stakeholders"]["chief_staff"]["trust_score"]
+        self.assertGreater(self.client.post(url, json=body).json()["trust_score"], current)
+
+    @patch.dict("os.environ", {"DMASTER_FORCE_OFFLINE": "1"})
+    def test_transfer_promise_requires_an_offer_and_actual_funding(self) -> None:
+        url = "/api/dmaster/meeting/chat"
+        actor = {"stakeholder_id": "regional_baron"}
+        for question in ("What would regional funding cost?", "We will discuss regional transfers."):
+            response = self.client.post(url, json={**actor, "message": question}).json()
+            self.assertIsNone(response["extracted_commitment"])
+        offer = {**actor, "message": "I guarantee regional transfers of €6.8bn."}
+        self.assertTrue(self.client.post(url, json=offer).json()["extracted_commitment"])
+        self.assertIsNone(self.client.post(url, json=offer).json()["extracted_commitment"])
+        self.assertEqual(self.client.post("/api/politics/promise", json=actor).status_code, 409)
+        self.client.post("/api/politics/meeting", json={**actor, "approach": "conciliate"})
+        data = self.client.post("/api/politics/promise", json=actor).json()
+        entries = data["politics"]["stakeholders"]["regional_baron"]["memory"]
+        self.assertFalse(entries[0]["resolved"])
+        self.assertTrue(entries[1]["resolved"])
+        data = self.client.post("/api/step", json={"months": 7}).json()
+        self.assertTrue(data["politics"]["stakeholders"]["regional_baron"]["memory"][0]["resolved"])
 
     def test_04_scenarios_and_counterfactual_branching(self) -> None:
         """Verify all 4 crisis scenarios initialize and counterfactual bookmarks restore correctly."""

@@ -1,0 +1,435 @@
+.directory {
+  display: grid;
+  grid-template-columns: minmax(292px, 0.75fr) minmax(0, 1.45fr);
+  gap: 20px;
+  align-items: start;
+}
+.directory .exec-card {
+  padding: 0;
+  overflow: hidden;
+}
+.roster {
+  position: sticky;
+  top: 88px;
+}
+.roster .row-title,
+.filters {
+  padding: 16px 18px;
+}
+.roster .row-title span,
+.contact small,
+#person small,
+#person dt,
+.identity p,
+.approach small,
+.note p {
+  font-size: 13px;
+  font-weight: 450;
+  color: #586b65;
+}
+.roster #contact-search {
+  margin: 0 18px;
+  width: calc(100% - 36px);
+  padding: 10px 12px;
+}
+.filters {
+  display: flex;
+  gap: 7px;
+  padding-top: 10px;
+}
+.filters select {
+  min-width: 0;
+  flex: 1;
+  background: white;
+  padding: 8px;
+  font-size: 13px;
+}
+#contacts {
+  max-height: clamp(280px, calc(100dvh - 320px), 625px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-bottom: 5px;
+}
+#contacts > p,
+#contacts > button:not(.contact) {
+  margin: 12px 18px;
+}
+.contact,
+.approach,
+.identity {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 13px;
+  width: 100%;
+}
+.contact {
+  padding: 13px 15px;
+  border: none;
+  border-top: 1px solid #ecede9;
+  border-radius: 0;
+  background: white;
+}
+.contact:focus-visible {
+  outline-offset: -3px !important;
+}
+.contact[aria-pressed="true"] {
+  background: #e8f2ed;
+  box-shadow: inset 3px 0 #246354;
+}
+.contact:hover,
+.approach:hover {
+  background: #f3f6f1;
+}
+.portrait {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 50%;
+}
+.contact span,
+.approach span {
+  flex: 1;
+  min-width: 0;
+}
+.contact b,
+.contact small,
+.approach b,
+.approach small {
+  display: block;
+}
+.contact b,
+.approach b {
+  font-size: 15px;
+  font-weight: 650;
+}
+.contact small {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.contact em {
+  font-size: 11px;
+  color: #995b1b;
+  font-style: normal;
+}
+.contact .icon {
+  width: 15px;
+  color: #647970;
+}
+#person {
+  padding: 24px 28px;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 94px;
+}
+#person:focus {
+  outline: none !important;
+}
+.identity {
+  gap: 20px;
+}
+.identity .portrait {
+  width: 84px;
+  height: 84px;
+}
+.identity h2 {
+  font-size: 29px;
+  margin: 2px 0;
+}
+#person .identity small,
+.note b,
+.promise b {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  font-weight: 700;
+  color: #866025;
+}
+.identity p {
+  font-size: 14px;
+}
+.rapport {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 20px 0;
+  font-weight: 550;
+  font-size: 13px;
+}
+.rapport b {
+  float: right;
+}
+.rapport progress {
+  margin-top: 7px;
+  height: 6px;
+}
+#person dl {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 7px;
+  font-size: 13px;
+}
+#person dt {
+  font-weight: 550;
+}
+#person dd {
+  font-weight: 500;
+}
+.profile-tabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--border);
+  margin: 14px 0 17px;
+}
+.profile-tabs button,
+.sender {
+  padding: 11px 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.profile-tabs button[aria-pressed="true"],
+.profile-tabs button:hover,
+.sender {
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.sender {
+  padding: 4px 0;
+  font-size: 13px;
+  box-shadow: none;
+}
+.sender:hover {
+  text-decoration: underline;
+}
+#person h3 {
+  font-size: 16px;
+}
+#person .row-title span,
+.approach strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #8a5d19;
+  font-weight: 650;
+  font-size: 13px;
+}
+#person .row-title .icon {
+  height: 16px;
+}
+.approach {
+  padding: 14px 16px;
+  margin-top: 10px;
+  border-radius: 8px;
+  background: #fff;
+}
+.approach .icon {
+  color: var(--accent);
+  width: 22px;
+  height: 22px;
+}
+.approach small {
+  margin-top: 3px;
+}
+.approach:last-child .icon {
+  color: var(--danger);
+}
+#person .letter,
+#meeting-result,
+.promise,
+.commitment {
+  margin-bottom: 12px;
+  padding: 12px 15px;
+  background: #eaf3ed;
+  color: #174e40;
+  border-radius: 7px;
+  line-height: 1.65;
+  font-size: 13px;
+}
+#person .letter,
+.commitment,
+.promise {
+  background: #faf1de;
+  color: #81531c;
+}
+#person .letter button {
+  background: none;
+  border: none;
+  color: inherit;
+  text-decoration: underline;
+  padding: 0;
+}
+#transcript {
+  max-height: 310px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#transcript small {
+  display: block;
+  text-align: center;
+  margin: 10px auto;
+}
+#transcript p {
+  margin: 6px 0 14px;
+  padding: 12px 15px;
+  background: #f0f3ef;
+  border-radius: 10px 10px 10px 1px;
+  width: fit-content;
+  max-width: 90%;
+  white-space: pre-wrap;
+}
+#transcript .outgoing {
+  margin-left: auto;
+  background: #175748;
+  color: white;
+  border-radius: 10px 10px 1px;
+}
+.prompts {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 15px 0 10px;
+}
+.prompts button {
+  background: white;
+  color: var(--accent);
+  font-size: 12px;
+  border-radius: 15px;
+}
+#conversation-form textarea {
+  width: 100%;
+  resize: vertical;
+  font-size: 15px;
+}
+#conversation-form .row-title {
+  flex-wrap: nowrap;
+  margin-top: 7px;
+}
+#conversation-form .primary {
+  padding: 10px 22px;
+}
+#person #conversation-form small {
+  font-size: 12px;
+}
+.note {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.note p,
+.promise p {
+  margin: 4px 0;
+}
+.note b {
+  color: #366659;
+}
+.back-list {
+  display: none;
+}
+@media (max-width: 1150px) {
+  #person {
+    padding: 18px;
+  }
+  .directory {
+    gap: 12px;
+  }
+  .identity .portrait {
+    width: 70px;
+    height: 70px;
+  }
+  .profile-tabs {
+    gap: 16px;
+  }
+  .identity h2 {
+    font-size: 25px;
+  }
+}
+@media (max-width: 760px) {
+  .directory {
+    display: block;
+  }
+  .roster {
+    position: static;
+  }
+  #contacts {
+    max-height: none;
+  }
+  #exec-panel-stakeholders:not(.reading) #person,
+  .reading .roster {
+    display: none;
+  }
+  .reading .back-list {
+    display: block;
+    margin-bottom: 16px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    padding: 4px 0;
+  }
+  body[data-page="stakeholders"]:has(.reading) .mast {
+    display: none;
+  }
+  #person {
+    padding: 16px;
+  }
+  .profile-tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .profile-tabs button {
+    font-size: 12px;
+  }
+  .identity {
+    gap: 12px;
+  }
+  .identity h2 {
+    font-size: 22px;
+  }
+  .identity .portrait {
+    width: 60px;
+    height: 60px;
+  }
+  #person dl {
+    grid-template-columns: 70px 1fr;
+  }
+  .approach {
+    gap: 9px;
+    padding: 12px;
+  }
+  #person .row-title {
+    gap: 6px;
+  }
+  #person h3 {
+    font-size: 14px;
+  }
+  #person .row-title span {
+    font-size: 12px;
+  }
+}
+.ballots {
+  font-size: 13px;
+  color: var(--accent);
+  margin-top: 12px;
+}
+.ballots summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ballots p {
+  margin-top: 6px;
+  color: var(--text-main);
+}
+
+#person blockquote {
+  margin: 0 0 14px;
+  padding: 3px 14px;
+  border-left: 3px solid #c6a062;
+  font: italic 16px/1.45 var(--serif);
+  color: #39534a;
+}
+#meeting-result {
+  scroll-margin: 90px;
+}
+#transcript {
+  overflow-anchor: none;
+}

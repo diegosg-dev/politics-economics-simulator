@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Data Explorer — The Constrained Executive</title>
+  <title>Data Explorer — Mandate</title>
   <script>
     window.MathJax = {
       tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
@@ -13,22 +13,22 @@
   <script src="/static/vendor/mathjax/tex-svg-full.js" async></script>
   <style>
     :root {
-      --bg: #080c14; --panel: #101827; --card: #162032; --border: #28354c;
-      --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --good: #34d399;
-      --warn: #fbbf24; --bad: #f87171;
+      --bg: #f6f5f0; --panel: #ffffff; --card: #f0f3f0; --border: #dce1dc;
+      --text: #182f31; --muted: #62716e; --accent: #176052; --good: #198059;
+      --warn: #a66816; --bad: #b93c36;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-    header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: rgba(16,24,39,.97); border-bottom: 1px solid var(--border); }
+    header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: #fff; border-bottom: 1px solid var(--border); }
     h1 { font-size: 17px; letter-spacing: -.2px; }
     .header-actions { display: flex; align-items: center; gap: 8px; }
     a, button, select, input { font: inherit; }
     a { color: var(--accent); text-decoration: none; font-weight: 700; }
     button { padding: 7px 11px; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 5px; cursor: pointer; font-weight: 600; }
-    button:hover { border-color: var(--accent); background: #212e45; }
-    button.primary { background: #0284c7; border-color: var(--accent); color: #fff; }
+    button:hover { border-color: var(--accent); background: #e2eee8; }
+    button.primary { background: #176052; border-color: var(--accent); color: #fff; }
     button:disabled { opacity: .45; cursor: not-allowed; }
-    input, select { padding: 7px 8px; color: var(--text); background: #0a101b; border: 1px solid var(--border); border-radius: 4px; }
+    input, select { padding: 7px 8px; color: var(--text); background: #ffffff; border: 1px solid var(--border); border-radius: 4px; }
     label { color: var(--muted); font-size: 11px; font-weight: 700; }
     .workspace { display: grid; grid-template-columns: 380px minmax(0,1fr); min-height: calc(100vh - 54px); }
     .left { border-right: 1px solid var(--border); background: var(--panel); padding: 14px; overflow: auto; max-height: calc(100vh - 54px); position: sticky; top: 54px; }
@@ -42,56 +42,56 @@
     .wide { grid-column: 1 / -1; }
     .stack { display: flex; flex-direction: column; gap: 8px; }
     .row { display: flex; align-items: center; gap: 7px; }
-    .list { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 5px; background: #0b1220; }
-    .series-item { display: flex; gap: 8px; padding: 8px 9px; border-bottom: 1px solid #202c40; cursor: pointer; }
-    .series-item:hover { background: rgba(56,189,248,.07); }
-    .series-item.selected { background: rgba(56,189,248,.13); }
+    .list { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 5px; background: #ffffff; }
+    .series-item { display: flex; gap: 8px; padding: 8px 9px; border-bottom: 1px solid #dce1dc; cursor: pointer; }
+    .series-item:hover { background: rgba(23,96,82,.07); }
+    .series-item.selected { background: rgba(23,96,82,.13); }
     .series-item input { width: 14px; height: 14px; accent-color: var(--accent); }
     .series-label { flex: 1; min-width: 0; }
     .series-label strong { display: block; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .meta { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 3px; }
-    .badge { padding: 1px 5px; font-size: 9px; color: var(--muted); background: #131e30; border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; }
-    .badge.accent { color: var(--accent); border-color: rgba(56,189,248,.35); }
+    .badge { padding: 1px 5px; font-size: 9px; color: var(--muted); background: #f0f3f0; border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; }
+    .badge.accent { color: var(--accent); border-color: rgba(23,96,82,.35); }
     .chips { display: flex; flex-wrap: wrap; gap: 5px; }
-    .chip { padding: 2px 7px; font-size: 10px; background: #102036; border: 1px solid rgba(56,189,248,.35); color: #bae6fd; border-radius: 9px; }
-    .selector-block { padding: 8px; background: #0b1220; border: 1px solid var(--border); border-radius: 5px; }
+    .chip { padding: 2px 7px; font-size: 10px; background: #f0f3f0; border: 1px solid rgba(23,96,82,.35); color: #182f31; border-radius: 9px; }
+    .selector-block { padding: 8px; background: #ffffff; border: 1px solid var(--border); border-radius: 5px; }
     .selector-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     .selector-option { display: flex; align-items: center; gap: 4px; padding: 3px 6px; background: var(--card); border: 1px solid var(--border); border-radius: 4px; font-size: 10.5px; cursor: pointer; }
     .selector-option input { width: 12px; height: 12px; }
-    .chart-wrap { min-height: 430px; background: #0a101b; border: 1px solid var(--border); border-radius: 5px; padding: 8px; }
+    .chart-wrap { min-height: 430px; background: #ffffff; border: 1px solid var(--border); border-radius: 5px; padding: 8px; }
     svg { display: block; width: 100%; height: auto; }
     .legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; color: var(--muted); font-size: 10px; }
     .legend span::before { content:""; display:inline-block; width:12px; height:2px; margin:0 5px 3px 0; background: var(--line); }
-    .empty { min-height: 300px; display: grid; place-items: center; color: var(--muted); border: 1px dashed #334155; border-radius: 5px; }
+    .empty { min-height: 300px; display: grid; place-items: center; color: var(--muted); border: 1px dashed #dce1dc; border-radius: 5px; }
     .table-wrap { max-height: 500px; overflow: auto; border: 1px solid var(--border); border-radius: 5px; }
     table { width: 100%; border-collapse: collapse; font: 11px/1.35 Consolas,Monaco,monospace; }
-    th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid #1e293b; white-space: nowrap; }
-    th { position: sticky; top: 0; z-index: 2; background: #162032; color: var(--muted); font-family: inherit; font-size: 10px; }
-    th:first-child, td:first-child { text-align: left; font-family: inherit; position: sticky; left: 0; background: #101827; z-index: 1; }
-    th:first-child { z-index: 3; background: #162032; }
-    tr:hover td { background: rgba(56,189,248,.06); }
+    th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid #dce1dc; white-space: nowrap; }
+    th { position: sticky; top: 0; z-index: 2; background: #f0f3f0; color: var(--muted); font-family: inherit; font-size: 10px; }
+    th:first-child, td:first-child { text-align: left; font-family: inherit; position: sticky; left: 0; background: #ffffff; z-index: 1; }
+    th:first-child { z-index: 3; background: #f0f3f0; }
+    tr:hover td { background: rgba(23,96,82,.06); }
     .notice { min-height: 18px; margin-bottom: 9px; color: var(--muted); font-size: 11.5px; }
-    .notice.error { color: #fecaca; font-weight: 700; }
+    .notice.error { color: #b93c36; font-weight: 700; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(135px,1fr)); gap: 8px; }
-    .stat { padding: 9px; background: #0b1220; border: 1px solid var(--border); border-radius: 5px; }
+    .stat { padding: 9px; background: #ffffff; border: 1px solid var(--border); border-radius: 5px; }
     .stat span { display: block; color: var(--muted); font-size: 9px; text-transform: uppercase; }
     .stat strong { display: block; margin-top: 2px; font: 700 13px Consolas,monospace; overflow-wrap: anywhere; }
     .presets { display: flex; flex-wrap: wrap; gap: 6px; }
-    .equation { padding: 10px 12px; color: #dbeafe; background: #0b1220; border: 1px solid var(--border); border-radius: 5px; overflow-x: auto; }
+    .equation { padding: 10px 12px; color: #182f31; background: #ffffff; border: 1px solid var(--border); border-radius: 5px; overflow-x: auto; }
     .hidden { display: none !important; }
     .footer-note { color: var(--muted); font-size: 10.5px; }
     @media (max-width: 1020px) { .workspace { display: block; } .left { max-height: none; position: static; border-right: 0; border-bottom: 1px solid var(--border); } }
     @media (max-width: 700px) { header { flex-direction: column; align-items: flex-start; } .controls { grid-template-columns: 1fr; } }
   </style>
-</head>
-<body>
+<link rel="stylesheet" href="/static/office.css"></head>
+<body class="explorer">
   <header>
     <div>
       <h1>Data Explorer</h1>
       <div style="color:var(--muted);font-size:11px;">Every selected series is read from the same audited simulation snapshots</div>
     </div>
     <nav class="header-actions">
-      <a href="/">← Executive Dashboard</a>
+      <a href="/">← Back to briefing</a>
       <button onclick="reloadCatalog()">Refresh registry</button>
     </nav>
   </header>
@@ -211,7 +211,7 @@
     let selected = new Set();
     let selectedSelectors = {};
     let currentRows = [];
-    const COLORS = ["#38bdf8","#34d399","#fbbf24","#f87171","#a78bfa","#4ade80","#fb923c","#22d3ee","#e879f9","#94a3b8"];
+    const COLORS = ["#176052","#198059","#a66816","#b93c36","#436fa1","#4ade80","#fb923c","#22d3ee","#e879f9","#62716e"];
     const MAX_SERIES = 14;
 
     function el(id) { return document.getElementById(id); }
@@ -387,12 +387,12 @@
       for (let i = 0; i <= 5; i++) {
         const value = yMax - i * (yMax - yMin) / 5;
         const yy = top + i * (height - top - bottom) / 5;
-        grid += `<line x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}" stroke="#26344b"/><text x="${left-7}" y="${yy+3}" fill="#7f8da3" font-size="9" text-anchor="end">${value.toFixed(Math.abs(yMax-yMin)<10?1:0)}</text>`;
+        grid += `<line x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}" stroke="#dce1dc"/><text x="${left-7}" y="${yy+3}" fill="#62716e" font-size="9" text-anchor="end">${value.toFixed(Math.abs(yMax-yMin)<10?1:0)}</text>`;
       }
       for (let i = 0; i <= 6; i++) {
         const month = monthMin + i * (monthMax-monthMin) / 6;
         const xx = x(month);
-        grid += `<line x1="${xx}" y1="${top}" x2="${xx}" y2="${height-bottom}" stroke="#1b2739" stroke-dasharray="2 4"/><text x="${xx}" y="${height-15}" fill="#7f8da3" font-size="9" text-anchor="middle">M${Math.round(month)}</text>`;
+        grid += `<line x1="${xx}" y1="${top}" x2="${xx}" y2="${height-bottom}" stroke="#dce1dc" stroke-dasharray="2 4"/><text x="${xx}" y="${height-15}" fill="#62716e" font-size="9" text-anchor="middle">M${Math.round(month)}</text>`;
       }
       if (mode === "index") grid += `<line x1="${left}" y1="${y(100)}" x2="${width-right}" y2="${y(100)}" stroke="#64748b" stroke-dasharray="4 4"/>`;
 

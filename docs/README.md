@@ -1,6 +1,12 @@
 # Documentation & Specifications Index
 
-Welcome to the **Politics & Economics Simulator: The Constrained Executive** documentation vault.
+Welcome to the **Politics & Economics Simulator: Mandate** documentation vault.
+
+## Current parliamentary scenario
+
+Mandate opens with Unión Cívica governing alone on 133 seats. Raíz Nacional supplied 52 investiture votes and holds no ministries. Alianza Social leads the opposition with 117 seats. The game has 14 fictional parties and 36 contacts. The [December 2026 group breakdown](https://es.wikipedia.org/wiki/XVI_legislatura_de_Espa%C3%B1a) informed the provisional seat totals. The cabinet, characters, and party agreements are fictional.
+
+Ordinary bills and budgets pass when yes votes exceed no votes. A party opposes a bill below 45 support points, abstains from 45 to under 55, and backs it at 55 or above. Regional consultations affect one bill and reduce RN support. The election uses D’Hondt in 52 constituencies with illustrative vote weights and turnout proportional to seat count.
 
 ---
 

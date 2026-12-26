@@ -95,15 +95,27 @@ class BatchProxyEngines:
                     )
                 )
 
-            # Regional baron partnership
-            items.append(
-                StakeholderInboxItem(
-                    stakeholder_id="regional_baron",
-                    kind="PARTNERSHIP_PITCH",
-                    subject="Territorial infrastructure compact and execution pace",
-                    body=f"Regional execution is at {100.0 * f.regional_execution_multiplier:.0f}%. With budget deliberations approaching, our parliamentary delegation is ready to support national stability if territorial investments are safeguarded.",
-                )
-            )
+            # A different delegation writes each month. Follow through on the player's deals.
+            regional = [b for b in politics.blocs.values() if b.territory]
+            party = regional[(macro.month_tick - 1) % len(regional)]
+            actor = politics.stakeholders[party.negotiator]
+            bill = next((b for b in politics.bills if b.status == "IN_PARLIAMENT"), None)
+            pledge = next((m for m in actor.memory if m.kind == "PROMISE" and not m.resolved), None)
+            if pledge:
+                subject = f"{party.short_name} wants a date for the consultation"
+                body = f"We have until month {pledge.due_month}. This is what we agreed to in Madrid. {pledge.text}"
+            elif bill and party.bloc_id in bill.territorial_pacts:
+                subject = f"{party.short_name} reports back on {bill.title}"
+                body = f"Thank you for hearing us out. I’ll report to the group before the vote in month {bill.vote_month}. Our agreement covers this bill alone."
+            elif bill:
+                subject = f"{party.short_name} sets terms for {bill.title}"
+                body = f"Our {party.seats} deputies meet before the vote in month {bill.vote_month}. {party.demand}. That gives me a case to take back to the group."
+            else:
+                subject = f"{party.territory} · {actor.red_lines[0]}"
+                body = f"Before you bring the next proposal to Congress, please meet our delegation. {party.demand}. We want to see that in writing."
+            items.insert(0, StakeholderInboxItem(
+                stakeholder_id=actor.stakeholder_id, kind="PARTNERSHIP_PITCH", subject=subject, body=body,
+            ))
 
             return WorldPulseOutput(
                 inbox_items=items[:3],
@@ -120,7 +132,7 @@ class BatchProxyEngines:
         Rent Index: {macro.market_rent_index:.1f}
         Institutional Credibility: {100.0 * macro.expectations.institutional_credibility:.0f}%
 
-        Select the 3 most agitated or opportunistic stakeholders from the 25-actor directory.
+        Select the 3 most agitated or opportunistic stakeholders from these contacts: {", ".join(politics.stakeholders)}.
         Write an authentic, in-character correspondence letter for each, referencing specific numbers.
         """
 

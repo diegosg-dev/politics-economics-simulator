@@ -12,6 +12,11 @@ from dataclasses import dataclass, asdict
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 
+from src.soft_layer.catalog import create_initial_political_state
+
+_ROSTER = create_initial_political_state()
+
+
 @dataclass(frozen=True)
 class SeriesSpec:
     series_id: str
@@ -339,10 +344,7 @@ def build_catalog() -> List[SeriesSpec]:
     add("politics.month_tick", "Political month", *politics, "Month", "count", "stock", ("month_tick",), source="politics")
 
     bloc_fields = [("support", "Bloc support", "Score", "score", "stock"), ("lobbying_bonus", "Lobbying bonus", "Score", "score", "stock"), ("seats", "Seats", "Seats", "count", "stock")]
-    bloc_names = {
-        "government_core": "Government", "regional_allies": "Regional allies", "left_opposition": "Left opposition",
-        "liberal_opposition": "Liberal centre", "conservative_opposition": "Conservative opposition",
-    }
+    bloc_names = {key: party.short_name for key, party in _ROSTER.blocs.items()}
     for bloc_id, name in bloc_names.items():
         for field, label, unit, unit_kind, value_kind in bloc_fields:
             specs.append(_spec(
@@ -360,13 +362,7 @@ def build_catalog() -> List[SeriesSpec]:
             ))
 
     stakeholder_fields = [("trust_score", "Trust", "Score", "score", "stock"), ("ideological_satisfaction", "Satisfaction", "Score", "score", "stock")]
-    for stakeholder_id in [
-        "chief_staff", "economy_minister", "labour_minister", "welfare_minister", "interior_minister",
-        "technocrat_baron", "oldguard_baron", "regional_baron", "industrial_unions", "service_unions",
-        "employers", "infra_ceo", "retail_ceo", "bank_chair", "tech_ceo", "brussels", "central_banker",
-        "us_envoy", "core_envoy", "china_envoy", "south_envoy", "court_president", "pensioners",
-        "housing_movement", "opposition_leader",
-    ]:
+    for stakeholder_id in _ROSTER.stakeholders:
         for field, label, unit, unit_kind, value_kind in stakeholder_fields:
             specs.append(_spec(
                 f"politics.stakeholders.{stakeholder_id}.{field}",
@@ -399,25 +395,9 @@ def catalog_payload() -> Dict[str, Any]:
             (4, "Tech & pharma"), (5, "Real estate & construction"), (6, "Tourism & retail"),
             (7, "Public sector"),
         ]],
-        "blocs": [{"id": key, "label": label} for key, label in [
-            ("government_core", "Government"), ("regional_allies", "Regional allies"),
-            ("left_opposition", "Left opposition"), ("liberal_opposition", "Liberal centre"),
-            ("conservative_opposition", "Conservative opposition"),
-        ]],
-        "stakeholders": [{"id": key, "label": label} for key, label in [
-            ("chief_staff", "Chief of Staff"), ("economy_minister", "Economy Minister"),
-            ("labour_minister", "Labour Minister"), ("welfare_minister", "Welfare Minister"),
-            ("interior_minister", "Interior Minister"), ("technocrat_baron", "Technocrat Baron"),
-            ("oldguard_baron", "Old-Guard Baron"), ("regional_baron", "Regional Baron"),
-            ("industrial_unions", "Industrial Unions"), ("service_unions", "Service Unions"),
-            ("employers", "Employers"), ("infra_ceo", "Infrastructure CEO"),
-            ("retail_ceo", "Retail CEO"), ("bank_chair", "Bank Chair"), ("tech_ceo", "Technology CEO"),
-            ("brussels", "European Commission"), ("central_banker", "Central Banker"),
-            ("us_envoy", "US Ambassador"), ("core_envoy", "Core Envoy"),
-            ("china_envoy", "Chinese Ambassador"), ("south_envoy", "South Envoy"),
-            ("court_president", "Court President"), ("pensioners", "Pensioners' Movement"),
-            ("housing_movement", "Housing Movement"), ("opposition_leader", "Opposition Leader"),
-        ]],
+        "blocs": [{"id": key, "label": party.short_name} for key, party in _ROSTER.blocs.items()],
+        "stakeholders": [{"id": key, "label": actor.name + " · " + actor.role}
+                         for key, actor in _ROSTER.stakeholders.items()],
     }
     return {
         "series": [asdict(spec) for spec in CATALOG.values()],

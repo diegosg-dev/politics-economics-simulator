@@ -1,0 +1,46 @@
+<svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" fill="#e6e2d5" stroke="#435954" stroke-width="1">
+ <defs>
+  <pattern id="shade" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0v3" stroke-width=".8"/></pattern>
+  <pattern id="stone" width="42" height="16" patternUnits="userSpaceOnUse"><path d="M0 0h42M0 8h42M0 0v8M21 8v8" stroke-opacity=".38" stroke-width=".7"/></pattern>
+  <linearGradient id="flute"><stop stop-color="#faf6e9"/><stop offset=".6" stop-color="#d0cebf"/><stop offset="1" stop-color="#69776b"/></linearGradient>
+  <g id="window">
+   <path d="M0 0h25v48H0zM-3 -4h31v4H-3zM-2 48h29v4H-2z"/>
+   <path d="M3 3h19v42H3z" fill="#54645e"/><path d="M12 3v42M3 14h19M3 29h19" stroke="#d6d5bd" fill="none"/>
+  </g>
+  <g id="bay">
+   <path d="M0 0h56v186H0z"/><path d="M0 0h56v186H0z" fill="url(#stone)"/>
+   <use href="#window" x="16" y="24"/><use href="#window" x="16" y="104"/>
+   <path d="M0 7h56v5H0zM0 82h56v7H0zM0 -8h56v7H0z"/>
+   <path d="M0 12h56v6H0zM0 89h56v6H0z" fill="url(#shade)"/>
+  </g>
+  <g id="column">
+   <path d="M-11 0h22l2 135h-26z" fill="url(#flute)"/>
+   <path d="M-8 0l-2 134M-5 0l-1 134M-2 0v134M2 0v134M5 0l1 134M8 0l2 134" stroke-width=".9"/>
+   <path d="M-14 135h28v5h-28zM-16 140h32v6h-32zM-13 0h26v5h-26zM-17 -12h34v5h-34z"/>
+   <path d="M-15 -7h30l-5 7h-20z" fill="url(#shade)"/>
+   <circle cx="-12" cy="-4" r="4"/><circle cx="12" cy="-4" r="4"/>
+  </g>
+  <g id="wing">
+   <use href="#bay"/><use href="#bay" x="56"/><use href="#bay" x="112"/><use href="#bay" x="168"/><use href="#bay" x="224"/><use href="#bay" x="280"/>
+   <path d="M-6 -15h349v7H-6zM0 -21h336v6H0zM0 -35h336v14H0zM-4 -39h344v4H-4z"/>
+   <path d="M0 -28h336" stroke-width="10" stroke-dasharray="3 5"/>
+  </g>
+ </defs>
+ <circle cx="458" cy="147" r="141" fill="#cbac72" opacity=".3" stroke="none"/>
+ <path d="M140 68q55 -2 69 -6t110 1M515 30l97 -3 83 3M595 48l123 -2M120 45l135 -2" stroke-opacity=".35" fill="none"/>
+ <g transform="translate(-65 139) skewY(-6)"><use href="#wing"/></g>
+ <g transform="translate(556 104) skewY(5)"><use href="#wing"/></g>
+ <g transform="translate(274 0)">
+  <path d="M-10 87h310v156H-10z" fill="#64736c"/>
+  <path d="M-10 87h310v156H-10z" fill="url(#shade)"/>
+  <use href="#window" x="28" y="144"/><use href="#window" x="78" y="144"/><use href="#window" x="178" y="144"/><use href="#window" x="228" y="144"/>
+  <path d="M117 231v-76a27 27 0 0 1 54 0v76z" fill="#354644"/><path d="M144 131v100M117 156h54" stroke="#d8d1b3"/>
+  <use href="#column" x="-4" y="85"/><use href="#column" x="45" y="85"/><use href="#column" x="94" y="85"/><use href="#column" x="194" y="85"/><use href="#column" x="243" y="85"/><use href="#column" x="292" y="85"/>
+  <path d="M-26 56h340v17H-26zM-30 52h348v5H-30zM-28 70h344v5H-28z"/>
+  <path d="M-22 63h332" stroke-width="7" stroke-dasharray="2 5"/>
+  <path d="M-30 52L144 9l174 43zM-12 49L144 15l154 34z" stroke-width="2"/>
+  <path d="M15 46L144 20l129 26z" fill="url(#shade)"/>
+  <circle cx="144" cy="35" r="12"/><circle cx="144" cy="35" r="8" fill="url(#shade)"/>
+  <path d="M-25 231h338v5H-25zM-30 236h348v5H-30zM-36 241h360v5H-36zM-42 246h372v5H-42z"/>
+ </g>
+</svg>

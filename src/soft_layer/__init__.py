@@ -1,4 +1,4 @@
-"""Deterministic political Soft Layer for The Constrained Executive."""
+"""Deterministic political Soft Layer for Mandate."""
 
 from .catalog import BILL_CATALOG
 from .engine import PoliticalEngine

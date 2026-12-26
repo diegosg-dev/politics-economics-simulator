@@ -22,6 +22,7 @@ from src.hard_layer.clamped_bridge import (
     TargetVariable,
 )
 from src.hard_layer.state import MacroState
+from src.soft_layer.catalog import BILL_CATALOG
 from src.soft_layer.state import PoliticalState
 
 
@@ -55,13 +56,8 @@ class LegislativeDraftingDesk:
         def deterministic_fallback() -> DraftedBillAnalysis:
             lower = f"{title} {text}".lower()
             payloads = []
-            alignments = {
-                "government_core": 10.0,
-                "regional_allies": 5.0,
-                "left_opposition": 0.0,
-                "liberal_opposition": 5.0,
-                "conservative_opposition": -5.0,
-            }
+            alignments = dict.fromkeys(politics.blocs, 0.0)
+            alignments["government_core"] = 10.0
             reactions = {
                 "chief_staff": "Elena Navarro: The measure will require disciplined committee shepherding."
             }
@@ -69,9 +65,7 @@ class LegislativeDraftingDesk:
             # Housing detection
             if any(w in lower for w in ["rent", "housing", "vivienda", "inquilino", "alquiler"]):
                 if "cap" in lower or "freeze" in lower or "tope" in lower or "control" in lower:
-                    alignments["left_opposition"] += 20.0
-                    alignments["liberal_opposition"] -= 20.0
-                    alignments["conservative_opposition"] -= 25.0
+                    alignments.update(BILL_CATALOG["rent_cap"].alignment)
                     clue = DiegeticDiagnosticClue(
                         channel=DiagnosticChannel.TECHNICAL_MINISTRY_MEMO,
                         source_agent="Agent_Cobra_Supply_Freeze",
@@ -99,8 +93,7 @@ class LegislativeDraftingDesk:
                     reactions["employers"] = "Property developers caution against supply contraction."
                 else:
                     # Supply / building
-                    alignments["regional_allies"] += 15.0
-                    alignments["liberal_opposition"] += 10.0
+                    alignments.update(BILL_CATALOG["housing_supply"].alignment)
                     payloads.append(
                         ClampedPolicyPayload(
                             source_agent="Natural_Language_Drafting_Desk",
@@ -113,8 +106,7 @@ class LegislativeDraftingDesk:
 
             # Wage / labor detection
             elif any(w in lower for w in ["wage", "salario", "labor", "labour", "union", "smi", "contract"]):
-                alignments["government_core"] += 10.0
-                alignments["left_opposition"] += 15.0
+                alignments.update(BILL_CATALOG["social_pact"].alignment)
                 payloads.append(
                     ClampedPolicyPayload(
                         source_agent="Natural_Language_Drafting_Desk",
@@ -127,9 +119,7 @@ class LegislativeDraftingDesk:
 
             # Fiscal / deficit / tax detection
             elif any(w in lower for w in ["fiscal", "deficit", "tax", "impuesto", "tribut", "spending"]):
-                alignments["liberal_opposition"] += 20.0
-                alignments["conservative_opposition"] += 15.0
-                alignments["left_opposition"] -= 15.0
+                alignments.update(BILL_CATALOG["fiscal_compact"].alignment)
                 payloads.append(
                     ClampedPolicyPayload(
                         source_agent="Natural_Language_Drafting_Desk",
@@ -179,7 +169,7 @@ class LegislativeDraftingDesk:
 
         Map the legislation strictly into:
         1. ClampedPolicyPayload list using allowed TargetVariable, ImpactTier, and LagArchetype.
-        2. Five parliamentary bloc alignments (government_core, regional_allies, left_opposition, liberal_opposition, conservative_opposition).
+        2. Party alignment modifiers for {", ".join(politics.blocs)} in points from -25 to +25.
         3. Constitutional Court risk if issued as a decree.
         """
 

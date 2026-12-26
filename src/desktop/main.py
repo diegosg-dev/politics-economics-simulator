@@ -11,6 +11,7 @@ from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import socket
+import sys
 import threading
 import time
 from typing import Any, Dict
@@ -91,12 +92,17 @@ class DesktopApi:
 
 
 def main() -> None:
-    # Must run first: the installer starts the app with special arguments.
-    velopack.App().run()
-    configure_logging()
+    # The installer starts the app with --velo... arguments; velopack handles those and exits.
+    if any(arg.startswith("--velo") for arg in sys.argv[1:]):
+        velopack.App().run()
+        return
+    # Before velopack starts: it applies a pending update straight away, which
+    # would force-close a game already open in another window.
     mutex = claim_single_instance()
     if mutex is None:
         return
+    velopack.App().run()
+    configure_logging()
     try:
         import webview
         from src.desktop.updates import Updater

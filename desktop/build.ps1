@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 python -m PyInstaller "$PSScriptRoot\launcher.py" `
-    --name Mandate --onedir --windowed --noconfirm --clean --log-level WARN `
+    --name Mandate --onedir --windowed --noconfirm --log-level WARN `
     --paths $root `
     --icon "$PSScriptRoot\mandate.ico" `
     --add-data "$root\src\web\index.html;src\web" `

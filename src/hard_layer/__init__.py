@@ -23,6 +23,7 @@ from .state import (
     BUDGET_TAX_KEYS,
     create_initial_spain_state,
 )
+from .france import create_initial_france_state
 from .clamped_bridge import (
     TargetVariable,
     ImpactTier,
@@ -55,6 +56,7 @@ __all__ = [
     "BUDGET_SPENDING_KEYS",
     "BUDGET_TAX_KEYS",
     "create_initial_spain_state",
+    "create_initial_france_state",
     "TargetVariable",
     "ImpactTier",
     "LagArchetype",

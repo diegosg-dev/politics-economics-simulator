@@ -13,10 +13,11 @@ from dataclasses import dataclass, field
 import json
 import math
 import re
-from typing import Dict, List, Literal, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
+from src.i18n import ByCountry, country, is_french, is_president, language_note, tr
 from src.dmaster.llm_client import CLIENT, LLMClient
 from src.hard_layer import MacroState
 from src.hard_layer.state import BUDGET_SPENDING_KEYS
@@ -33,7 +34,15 @@ PARTY_POSITION = {
     "south": -0.5, "galicia": -0.5, "horizon": -0.45, "islands": 0.05, "basque": 0.3,
     "catalan": 0.35, "navarre": 0.4, "government_core": 0.45, "national": 0.85,
 }
-GROUPS = {1: "Children", 2: "Young people", 3: "Working families", 4: "Professionals", 5: "Business owners", 6: "Pensioners"}
+ENGLISH_GROUPS = {1: "Children", 2: "Young people", 3: "Working families", 4: "Professionals", 5: "Business owners", 6: "Pensioners"}
+
+
+def _french_groups() -> Dict[int, str]:
+    from src.french.texts import GROUPS as french
+    return french
+
+
+GROUPS = ByCountry(ENGLISH_GROUPS, _french_groups)
 
 
 @dataclass
@@ -115,7 +124,7 @@ class ModelReading(BaseModel):
 def translate(text: str, macro: MacroState, politics: PoliticalState, client: LLMClient = CLIENT) -> Draft:
     text = re.sub(r"\s+", " ", text).strip()[:MAX_TEXT]
     if len(text) < 4:
-        raise ValueError("Describe what you want to do.")
+        raise ValueError(tr("Describe what you want to do."))
     if client.is_live:
         reading = client.generate_structured(
             prompt=_prompt(text, macro, politics),
@@ -128,19 +137,22 @@ def translate(text: str, macro: MacroState, politics: PoliticalState, client: LL
             draft = _from_model(text, reading, macro, politics)
             if draft is not None:
                 return draft
-    return _from_rules(text, macro, politics)
+    draft = _from_rules(text, macro, politics)
+    if is_president() and not draft.usable:
+        draft.outside_power += [reply for pattern, reply in _own_powers() if pattern.search(text.lower())]
+    return draft
 
 
 class _Outcome(BaseModel):
     reading: Optional[ModelReading]
 
 
-_INSTRUCTION = """You are the head of the legislative drafting office at La Moncloa.
+_INSTRUCTION = """You are the head of the legislative drafting office of the Prime Minister.
 Translate the Prime Minister's words into the instruments listed. Rules:
 - Use only the listed instrument keys. Choose the instruments that really carry out the intention, including indirect wording ("make rents bearable", "stop our kids leaving").
 - Keep the direction the Prime Minister asked for. If the text gives a figure, use it in the unit of the instrument. If not, leave amount, target and percent empty and pick a size.
 - Never add a measure the Prime Minister did not ask for. If part of the text has no instrument, list it in not_modelled in plain words.
-- If the Constitution, the EU or the ECB decides the matter, explain that in outside_power, in one or two sentences, and suggest what Spain can do.
+- If the Constitution, the EU or the ECB decides the matter, explain that in outside_power, in one or two sentences, and suggest what the country can do.
 - A speech, apology, appointment or gesture with no instrument is symbolic.
 - voices: two or three people from the cast, with opposing views, each with one vivid and specific sentence in character. Refer to concrete places and people, not to abstractions.
 - risk: one hidden drawback worth worrying about, without numbers.
@@ -162,19 +174,19 @@ def _prompt(text: str, macro: MacroState, politics: PoliticalState) -> str:
         "INSTRUMENTS\n" + "\n".join(rows)
         + f"\n\nCAST\n{cast}\n\nSITUATION\n{situation(macro, politics)}"
         + f"\n\nTHE PRIME MINISTER SAYS\n{json.dumps(text, ensure_ascii=False)}"
-        + "\n\nAnswer with {\"reading\": {...}}."
+        + "\n\nAnswer with {\"reading\": {...}}. " + language_note()
     )
 
 
 def situation(macro: MacroState, politics: PoliticalState) -> str:
     """The country in one paragraph, for prompts."""
     return (
-        f"Month {macro.month_tick} of 48. Unemployment {100 * macro.unemployment_rate:.1f}% "
+        f"Month {macro.month_tick} of {politics.election_month}. Unemployment {100 * macro.unemployment_rate:.1f}% "
         f"(youth {100 * macro.youth_unemployment_rate:.0f}%), inflation {100 * macro.headline_cpi_annual:.1f}%, "
         f"growth {100 * macro.real_gdp_growth_annual:.1f}%, rents {macro.market_rent_index - 100:+.0f}% since taking office, "
         f"deficit {100 * macro.annualized_deficit_to_gdp:.1f}% of GDP, bond spread {macro.fiscal.sovereign_spread_bps:.0f} points. "
         f"Approval {politics.government_approval:.0f}%, political capital {politics.political_capital:.0f} of 100. "
-        "The government holds 133 of 350 seats."
+        f"The government holds {politics.blocs['government_core'].seats} of {country().seats} seats."
     )
 
 
@@ -205,9 +217,9 @@ _LARGE = re.compile(r"\b(?:massive|huge|big|bold|sharp|drastic|radical|major|lar
                     r"masiv|enorme|gran|fuerte|dr[aá]stic|radical|ambicios)\w*")
 _SPLIT = re.compile(r"[;!?\n]+|\.(?!\d)|,\s*(?!\d)|\s+(?:and|but|then|while|also|plus|y|pero|adem[aá]s|mientras)\s+")
 _URGENT = re.compile(r"\burgent|emergency|crisis|immediately|right now|urgente|emergencia|inmediat")
-_NUMBER = r"(?P<number>\d[\d.,]*\d|\d)"
+NUMBER = r"(?P<number>\d[\d.,]*\d|\d)"
 _AMOUNT = re.compile(
-    rf"(?P<rel>\b(?:to|at|until|reach|up to|down to|hasta|al|a|en)\s+)?(?:(?P<by>\b(?:by|of|un|en|with|con)\s+))?(?P<euro>[€$]\s*)?{_NUMBER}\s*"
+    rf"(?P<rel>\b(?:to|at|until|reach|up to|down to|hasta|al|a|en)\s+)?(?:(?P<by>\b(?:by|of|un|en|with|con)\s+))?(?P<euro>[€$]\s*)?{NUMBER}\s*"
     r"(?P<unit>bn|billion|b\b|mil millones|millardos|m\b|million|millones|k\b|%|percent|per ?cent|por ciento|percentage points?|points?|pp\b|puntos?|euros?|€|years?|a[nñ]os?|months?|meses|days?|d[ií]as)?",
 )
 _WORD_NUMBERS = {
@@ -221,6 +233,75 @@ _CONTEXT = re.compile(r"(?:because|so|since|as|if|when|while|which|who|that|this
 _KEEP_AS_WORDS = re.compile(r"four[- ]day|(?:semana (?:de )?)cuatro d[ií]as|one[- ]stop")
 
 
+@dataclass(frozen=True)
+class Grammar:
+    """The words that carry direction, size and amount in one language."""
+
+    direction: re.Pattern
+    reform_down: re.Pattern
+    reform_cut: re.Pattern
+    problem: re.Pattern
+    not_problem: re.Pattern      # "Unemployment benefit" is not the problem of unemployment
+    forbid: re.Pattern
+    small: re.Pattern
+    large: re.Pattern
+    split: re.Pattern
+    urgent: re.Pattern
+    amount: re.Pattern
+    targets: frozenset           # Words before a figure that make it a level and not a change
+    units: Dict[str, str]        # Spelled unit to the name used by ``_wanted``
+    word_numbers: Dict[str, str]
+    context: re.Pattern
+    keep_as_words: re.Pattern
+    double: re.Pattern
+    triple: re.Pattern
+    half: re.Pattern
+    abolish: re.Pattern
+    untaxed: re.Pattern
+    of_gdp: re.Pattern
+    more_without_verb: re.Pattern
+    tax_noun: re.Pattern
+    inspections: re.Pattern
+    against: Dict[str, re.Pattern]  # Wordings that turn one reform around
+
+
+_FIXED_UNITS = {
+    "billion": "bn", "b": "bn", "mil millones": "bn", "millardos": "bn", "m": "million", "millones": "million",
+    "percent": "%", "per cent": "%", "por ciento": "%", "euros": "€", "euro": "€",
+    "percentage point": "points", "percentage points": "points", "point": "points", "pp": "points", "punto": "points", "puntos": "points",
+    "year": "years", "año": "years", "años": "years", "ano": "years", "anos": "years",
+    "month": "months", "mes": "months", "meses": "months", "day": "days", "dia": "days", "dias": "days", "día": "days", "días": "days",
+}
+
+ENGLISH = Grammar(
+    direction=_DIRECTION, reform_down=_REFORM_DOWN, reform_cut=_REFORM_CUT, problem=_PROBLEM, not_problem=re.compile("benefit"),
+    forbid=_FORBID, small=_SMALL, large=_LARGE, split=_SPLIT, urgent=_URGENT, amount=_AMOUNT,
+    targets=frozenset({"to", "at", "until", "reach", "up to", "down to", "hasta", "al", "a"}),
+    units=_FIXED_UNITS, word_numbers=_WORD_NUMBERS, context=_CONTEXT, keep_as_words=_KEEP_AS_WORDS,
+    double=re.compile(r"\b(?:doubl|dobl|dupli)\w*"), triple=re.compile(r"\b(?:tripl)\w*"),
+    half=re.compile(r"^(?!.*half a).*\b(?:halv|half|la mitad)\w*"),
+    abolish=re.compile(r"\b(?:abolish|eliminat|scrap|remov|suprim|elimin|get rid|repeal|quit)\w*"),
+    untaxed=re.compile(r"\bno (?:more )?tax|tax[- ]free|exempt|sin (?:iva|impuestos)"),
+    of_gdp=re.compile(r"[\d.,]+\s*% (?:of|del) (?:gdp|pib)"),
+    more_without_verb=re.compile(r"plan|programme|program|free|new|universal|gratis|nuev|\d"),
+    tax_noun=re.compile(r"tax "), inspections=re.compile("inspec"),
+    against={
+        "planning": re.compile(r"tighten|restrict|limit|ban|endurec"),
+        "working_week": re.compile(r"longer|lengthen|more hours|extend|40[- ]hour"),
+        "migration": re.compile(r"restrict|limit|stop|ban|cap|control|tighten|deport|close|fewer|limitar|frenar"),
+        "renewables": re.compile(r"\b(?:ban|limit|stop|freeze)\w*"),
+        "temporary_contracts": re.compile(r"allow|easier|flexib|facilit"),
+        "fiscal_rule": re.compile(r"relax|loosen|suspend|break"),
+    },
+)
+
+
+def _grammar() -> Grammar:
+    if is_french():
+        from src.french.reader import FRENCH
+        return FRENCH
+    return ENGLISH
+
 def _number(raw: str) -> float:
     """Read 1,300 and 1.300 as thousands, 2.5 and 2,5 as decimals."""
     if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", raw):
@@ -233,8 +314,11 @@ def _number(raw: str) -> float:
 
 def _normalise(text: str) -> str:
     lower = text.lower().replace("’", "'")
-    if not _KEEP_AS_WORDS.search(lower):
-        for word, digits in _WORD_NUMBERS.items():
+    grammar = _grammar()
+    if is_french():
+        lower = re.sub(r"(?<=\d)[\s\u00a0\u202f](?=\d{3}(?!\d))", "", lower)  # 50 000 is one number
+    if not grammar.keep_as_words.search(lower):
+        for word, digits in grammar.word_numbers.items():
             lower = re.sub(rf"\b{word}\b", digits, lower)
     return lower
 
@@ -257,36 +341,37 @@ def _find_instruments(clause: str) -> List[Tuple[int, int, str]]:
 
 def _wanted(item: Instrument, clause: str, macro: MacroState, increase: bool) -> Tuple[Optional[float], bool, str]:
     """Return (signed change in shown units, was a figure given, note)."""
-    current = item.current(macro)
-    if re.search(r"\b(?:doubl|dobl|dupli)\w*", clause):
+    current, grammar = item.current(macro), _grammar()
+    if grammar.double.search(clause):
         return current, True, ""
-    if re.search(r"\b(?:tripl)\w*", clause):
+    if grammar.triple.search(clause):
         return 2 * current, True, ""
-    if re.search(r"\b(?:halv|half|la mitad)\w*", clause) and "half a" not in clause:
+    if grammar.half.search(clause):
         return -0.5 * current, True, ""
-    if not increase and re.search(r"\b(?:abolish|eliminat|scrap|remov|suprim|elimin|get rid|repeal|quit)\w*", clause) and item.unit in {"percent", "bn_year"}:
+    if not increase and item.unit in {"percent", "bn_year"} and grammar.abolish.search(clause):
         return -current, True, ""
-    if item.unit == "percent" and re.search(r"\bno (?:more )?tax|tax[- ]free|exempt|sin (?:iva|impuestos)", clause):
+    if item.unit == "percent" and grammar.untaxed.search(clause):
         return -current, True, ""
-    clause = re.sub(r"[\d.,]+\s*% (?:of|del) (?:gdp|pib)", "", clause)
-    for match in _AMOUNT.finditer(clause):
+    clause = grammar.of_gdp.sub("", clause)
+    for match in grammar.amount.finditer(clause):
         value, unit = _number(match["number"]), (match["unit"] or "").strip()
-        euro = bool(match["euro"]) or unit in {"€", "euro", "euros"}
-        target = (match["rel"] or "").strip() in {"to", "at", "until", "reach", "up to", "down to", "hasta", "al", "a"}
-        percent = unit in {"%", "percent", "per cent", "percent", "por ciento"}
+        unit = grammar.units.get(unit, unit)
+        euro = bool(match["euro"]) or unit == "€"
+        target = (match["rel"] or "").strip() in grammar.targets
+        percent = unit == "%"
         if item.unit == "percent":
-            if euro or unit in {"bn", "billion", "years", "year", "months", "month", "days", "day", "años", "meses"}:
+            if euro or unit in {"bn", "years", "months", "days"}:
                 continue
             if target:
                 return value - current, True, ""
-            if percent or unit.startswith(("point", "percentage", "pp", "punto")) or not unit:
+            if percent or unit in {"", "points"}:
                 return math.copysign(value, 1 if increase else -1), True, ""
         elif item.unit == "eur_month":
             if percent:
                 return math.copysign(current * value / 100, 1 if increase else -1), True, ""
-            if unit in {"k"}:
+            if unit == "k":
                 value *= 1000
-            if unit and not euro and unit not in {"k"}:
+            elif unit and not euro:
                 continue
             if target or value > 0.6 * current:
                 return value - current, True, ""
@@ -294,35 +379,48 @@ def _wanted(item: Instrument, clause: str, macro: MacroState, increase: bool) ->
         elif item.unit == "bn_year":
             if percent:
                 return math.copysign(current * value / 100, 1 if increase else -1), True, ""
-            billions = value if unit in {"bn", "billion", "b", "mil millones", "millardos"} else (
-                value / 1000 if unit in {"m", "million", "millones"} else None)
+            billions = value if unit == "bn" else value / 1000 if unit == "million" else None
             if billions is None:
                 continue
             if target and billions > 0.5 * current:
                 return billions - current, True, ""
             return math.copysign(billions, 1 if increase else -1), True, ""
-        elif item.unit == "years" and unit in {"", "year", "years", "año", "años"}:
+        elif item.unit == "years" and unit in {"", "years"}:
             return (value - current if value > 50 else math.copysign(value, 1 if increase else -1)), True, ""
-        elif item.unit == "months" and unit in {"", "month", "months", "mes", "meses"}:
+        elif item.unit == "months" and unit in {"", "months"}:
             return (value - current if target else math.copysign(value, 1 if increase else -1)), True, ""
     return None, False, ""
 
 
+def _outside_power() -> List[Tuple[Any, str]]:
+    """What this player cannot decide. A President can dissolve and call a referendum, so those words are not refused."""
+    if not is_president():
+        return list(OUTSIDE_POWER)
+    own = {pattern for pattern, _ in _own_powers()}
+    return [row for row in OUTSIDE_POWER if row[0] not in own]
+
+
+def _own_powers():
+    from src.french.instruments import PRESIDENT_ALREADY_CAN
+    return PRESIDENT_ALREADY_CAN
+
+
 def _from_rules(text: str, macro: MacroState, politics: PoliticalState) -> Draft:
-    lower = _normalise(text)
+    lower, grammar = _normalise(text), _grammar()
     changes: Dict[str, Change] = {}
     missed: List[str] = []
-    outside = [reply for pattern, reply in OUTSIDE_POWER if pattern.search(lower)]
+    powers = _outside_power()
+    outside = [reply for pattern, reply in powers if pattern.search(lower)]
     previous: Optional[bool] = None
     unpriced: List[Tuple[str, bool, float]] = []  # "Cut VAT and corporate tax by 2 points": VAT waits for the figure
-    for clause in (part.strip() for part in _SPLIT.split(lower) if part and part.strip()):
-        if any(pattern.search(clause) for pattern, _ in OUTSIDE_POWER):
+    for clause in (part.strip() for part in grammar.split.split(lower) if part and part.strip()):
+        if any(pattern.search(clause) for pattern, _ in powers):
             continue
         hits = _find_instruments(clause)
-        verbs = list(_DIRECTION.finditer(clause))
+        verbs = list(grammar.direction.finditer(clause))
         if not hits:
             words = re.findall(r"[^\W\d_]{3,}", clause)
-            if len(words) >= 2 and not _CONTEXT.match(clause):
+            if len(words) >= 2 and not grammar.context.match(clause):
                 missed.append(clause)
             continue
         cursor = 0
@@ -334,32 +432,22 @@ def _from_rules(text: str, macro: MacroState, politics: PoliticalState) -> Draft
             cursor = end
             inner = [v for v in verbs if v.start() < start and v.start() >= (hits[index - 1][1] if index else 0)] or [
                 v for v in verbs if end <= v.start() < limit] or [
-                v for v in verbs if start <= v.start() < end and not _PROBLEM.search(clause[start:end])]
+                v for v in verbs if start <= v.start() < end and not grammar.problem.search(clause[start:end])]
             if item.is_reform:
-                increase = not _REFORM_DOWN.search(local) and not (_REFORM_CUT.search(local) and key not in _CUT_MEANS_DO)
-                if key in {"planning"} and re.search(r"tighten|restrict|limit|ban|endurec", local):
-                    increase = False
+                increase = not grammar.reform_down.search(local) and not (grammar.reform_cut.search(local) and key not in _CUT_MEANS_DO)
                 if key == "tax_fraud":  # "End tax evasion" fights it. "End tax inspections" does not.
-                    inspections = re.search(r"inspec", clause[start:end])
-                    increase = not (inspections and (_REFORM_DOWN.search(local) or _REFORM_CUT.search(local)))
-                if key == "working_week" and re.search(r"longer|lengthen|more hours|extend|40[- ]hour", local):
-                    increase = False
-                if key == "migration" and re.search(r"restrict|limit|stop|ban|cap|control|tighten|deport|close|fewer|limitar|frenar", local):
-                    increase = False
-                if key == "renewables" and re.search(r"\b(?:ban|limit|stop|freeze)\w*", local):
-                    increase = False
-                if key == "temporary_contracts" and re.search(r"allow|easier|flexib|facilit", local):
-                    increase = False
-                if key == "fiscal_rule" and re.search(r"relax|loosen|suspend|break", local):
+                    inspections = grammar.inspections.search(clause[start:end])
+                    increase = not (inspections and (grammar.reform_down.search(local) or grammar.reform_cut.search(local)))
+                if key in grammar.against and grammar.against[key].search(local):
                     increase = False
             elif inner:
                 verb = inner[-1]
-                if _FORBID.match(verb.group()):
+                if grammar.forbid.match(verb.group()):
                     # "Ban private schools" is not a request to spend less on schools.
                     missed.append(clause)
                     continue
                 increase = bool(verb["up"])
-                if _PROBLEM.search(clause[start:end]) and "benefit" not in clause[start:end]:
+                if grammar.problem.search(clause[start:end]) and not grammar.not_problem.search(verb.group() + " " + clause[start:end]):
                     increase = not increase
             elif previous is not None:
                 increase = previous
@@ -367,13 +455,13 @@ def _from_rules(text: str, macro: MacroState, politics: PoliticalState) -> Draft
                 continue  # A second noun without its own verb only gives context.
             else:
                 # "A 10 billion plan for hospitals" or "free nurseries" means more.
-                if not clause[start:end].startswith("tax ") and not re.search(r"plan|programme|program|free|new|universal|gratis|nuev|\d", local):
+                if not grammar.tax_noun.match(clause[start:end]) and not grammar.more_without_verb.search(local):
                     missed.append(clause)
                     continue
                 increase = True
             previous = increase if not item.is_reform else previous
             amount, given, _ = _wanted(item, local, macro, increase) if not item.is_reform else (None, False, "")
-            size = 0.5 if _SMALL.search(local) else 2.0 if _LARGE.search(local) else 1.0
+            size = 0.5 if grammar.small.search(local) else 2.0 if grammar.large.search(local) else 1.0
             if not item.is_reform and not inner and given and amount is not None:
                 for other, up, dose in unpriced:
                     if INSTRUMENTS[other].unit == item.unit and other in changes:
@@ -384,21 +472,21 @@ def _from_rules(text: str, macro: MacroState, politics: PoliticalState) -> Draft
             elif not item.is_reform:
                 unpriced.append((key, increase, size))
             if amount is not None and abs(amount) < 1e-9:
-                missed.append(f"{item.label} is already at that level")
+                missed.append(tr("{label} is already at that level", label=item.label))
                 continue
             if key not in changes and len(changes) < MAX_CHANGES:
                 changes[key] = _resolve(item, amount, increase, size, given, macro)
                 if item.is_reform and key != "working_week" and re.search(r"\d", re.sub(r"\b(?:19|20)\d\d\b", "", local)):
-                    changes[key].note = (changes[key].note + " This is one fixed programme, so your figure was not used.").strip()
+                    changes[key].note = (changes[key].note + tr(" This is one fixed programme, so your figure was not used.")).strip()
     changes = {key: change for key, change in changes.items() if change.size > 0}
-    draft = Draft(text=text, title="", summary="", changes=list(changes.values()), urgent=bool(_URGENT.search(lower)))
+    draft = Draft(text=text, title="", summary="", changes=list(changes.values()), urgent=bool(grammar.urgent.search(lower)))
     draft.not_understood = missed[:4]
     draft.outside_power = outside[:2]
     if not draft.changes and not outside:
         goal = next((g for g in GOALS if g[0].search(lower)), None)
         if goal:
             draft.not_understood = []
-            draft.summary = f"That is a goal, not yet a measure. Here are some ways to work on {goal[1]}."
+            draft.summary = tr("That is a goal, not yet a measure. Here are some ways to work on {goal}.", goal=goal[1])
             draft.suggestions = list(goal[2])
         elif not draft.not_understood:
             draft.not_understood = [text[:200]]
@@ -468,7 +556,7 @@ def _resolve(item: Instrument, amount: Optional[float], increase: bool, size: fl
     """Fit any request inside the limits of its instrument and say what was adjusted."""
     if item.is_reform:
         text = (item.up_name if increase else item.down_name) or item.label
-        scale = {0.5: "A limited version.", 2.0: "A far-reaching version."}.get(size, "")
+        scale = {0.5: tr("A limited version."), 2.0: tr("A far-reaching version.")}.get(size, "")
         return Change(item.key, item.label, increase, size, text=text, note=scale)
     current = item.current(macro)
     if item.unit == "switch":
@@ -485,9 +573,9 @@ def _resolve(item: Instrument, amount: Optional[float], increase: bool, size: fl
         return Change(item.key, item.label, increase, 0.0)
     note = ""
     if not given:
-        note = f"You gave no figure, so the ministry assumed {item.show_change(delta)}."
+        note = tr("You gave no figure, so the ministry assumed {item}.", item=item.show_change(delta))
     elif abs(delta) < abs(wanted) - 0.005 * max(1.0, abs(wanted)):
-        note = f"You asked for {item.show(current + wanted)}. {item.show(after)} is the most one measure can do."
+        note = tr("You asked for {item}. {item2} is the most one measure can do.", item=item.show(current + wanted), item2=item.show(after))
     return Change(item.key, item.label, delta > 0, abs(delta) / item.normal, delta, current, after,
                   text=f"{item.label}: {item.show(current)} → {item.show(after)}", note=note)
 
@@ -537,9 +625,9 @@ def _complete(draft: Draft, macro: MacroState, politics: PoliticalState) -> Draf
     if controversy:
         draft.controversy = _clip(max(controversy) + 0.05 * (len(controversy) - 1), 0.2, 0.95)
     if cost > 6:
-        draft.risks.append("Markets will ask how it is paid for.")
+        draft.risks.append(tr("Markets will ask how it is paid for."))
     elif cost < -6:
-        draft.risks.append("Taking this much out of the economy at once may cost jobs.")
+        draft.risks.append(tr("Taking this much out of the economy at once may cost jobs."))
     draft.voices = _pick_voices(voices)
     if draft.changes and not draft.title:
         draft.title = _title(draft.changes)
@@ -573,17 +661,16 @@ def _title(changes: List[Change]) -> str:
         item = change.instrument
         if item.is_reform or item.unit == "switch":
             return change.text
-        verb = "Raise" if change.increase else "Cut"
-        if item.unit == "bn_year":
-            return f"{'More for' if change.increase else 'Cut'} {item.noun}"
-        return f"{verb} {item.noun}"
+        if item.unit == "bn_year" and change.increase:
+            return tr("More for {noun}", noun=item.noun)
+        return tr("Raise {noun}", noun=item.noun) if change.increase else tr("Cut {noun}", noun=item.noun)
 
     first = name(changes[0])
     if len(changes) == 1:
         return first
     second = name(changes[1])
     second = second if second.split()[0].isupper() else second[0].lower() + second[1:]
-    return f"{first} and {second}" if len(changes) == 2 else f"{first}, {second} and more"
+    return tr("{first} and {second}", first=first, second=second) if len(changes) == 2 else tr("{first}, {second} and more", first=first, second=second)
 
 
 def _yearly_cost(item: Instrument, delta: float, macro: MacroState) -> float:
@@ -615,7 +702,7 @@ def _yearly_cost(item: Instrument, delta: float, macro: MacroState) -> float:
                                            + 0.5 * sum(c.gross_capital_rent_income for c in macro.cohorts.values())),
         "wealth_tax_rate": collected * (capitalists.gross_capital_rent_income + 0.0012 * capitalists.net_wealth_bn),
         "inheritance_tax_rate": f.regional_execution_multiplier * (macro.monthly_estate_financial_bn + macro.monthly_estate_housing_bn),
-        "bank_windfall_tax_rate": 9.0,
+        "bank_windfall_tax_rate": 9.0 * macro.base.money,
     }
     return -12 * native * bases[item.lever] if item.lever in bases else 0.0
 

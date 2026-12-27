@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, Optional, Sequence, Tuple
 
 from src.hard_layer import MacroState
+from src.i18n import ByCountry, number, tr
 from src.soft_layer.state import PoliticalState
 
 # (instrument, increase, amount in shown units or None, dose)
@@ -52,7 +53,7 @@ def _calendar(m: MacroState) -> int:
     return (m.month_tick % 12) + 1
 
 
-DILEMMAS: Dict[str, Dilemma] = {d.key: d for d in (
+SPANISH_DILEMMAS: Dict[str, Dilemma] = {d.key: d for d in (
     Dilemma(
         "eviction", "The eviction in Carabanchel",
         "A court officer is due on Friday morning to evict a cleaner and her two sons. Rents are up {rent}% since you took office. "
@@ -449,18 +450,26 @@ DILEMMAS: Dict[str, Dilemma] = {d.key: d for d in (
 )}
 
 
+def _french_dilemmas():
+    from src.french.dilemmas import DILEMMAS as french
+    return french
+
+
+DILEMMAS = ByCountry(SPANISH_DILEMMAS, _french_dilemmas)
+
+
 def facts(m: MacroState) -> Dict[str, str]:
     """Live figures for the text of a dilemma."""
     retired = m.cohorts[6].per_capita_real_disposable_index - 100
     return {
-        "rent": f"{max(0.0, m.market_rent_index - 100):.0f}",
-        "unemployment": f"{100 * m.unemployment_rate:.1f}",
-        "youth": f"{100 * m.youth_unemployment_rate:.0f}",
-        "inflation": f"{100 * m.headline_cpi_annual:.1f}",
-        "spread": f"{m.fiscal.sovereign_spread_bps:.0f}",
-        "deficit": f"{100 * m.annualized_deficit_to_gdp:.1f}",
-        "fund": f"{m.fiscal.pension_reserve_fund_bn:.0f}",
-        "retiree": f"{abs(retired):.1f}% {'higher' if retired >= 0 else 'lower'}",
+        "rent": number(max(0.0, m.market_rent_index - 100), ".0f"),
+        "unemployment": number(100 * m.unemployment_rate, ".1f"),
+        "youth": number(100 * m.youth_unemployment_rate, ".0f"),
+        "inflation": number(100 * m.headline_cpi_annual, ".1f"),
+        "spread": number(m.fiscal.sovereign_spread_bps, ".0f"),
+        "deficit": number(100 * m.annualized_deficit_to_gdp, ".1f"),
+        "fund": number(m.fiscal.pension_reserve_fund_bn, ".0f"),
+        "retiree": (tr("{size:.1f}% higher", size=abs(retired)) if retired >= 0 else tr("{size:.1f}% lower", size=abs(retired))),
     }
 
 
@@ -476,7 +485,7 @@ class Pledge:
 # "ever:" marks a measure that was in force at some point, even if it was undone later.
 TAX_RISES = {f"ever:{key}+" for key in ("income_tax_workers", "income_tax_high", "vat", "vat_food", "vat_hospitality", "payroll_tax")}
 
-PLEDGES: Dict[str, Pledge] = {p.key: p for p in (
+SPANISH_PLEDGES: Dict[str, Pledge] = {p.key: p for p in (
     Pledge("jobs", "Unemployment below 10%", "More than one in ten people who want a job cannot find one.",
            lambda m, p, done: m.unemployment_rate < 0.10, lambda m, p, done: f"now {100 * m.unemployment_rate:.1f}%"),
     Pledge("youth", "Youth unemployment below 22%", "Young people are leaving because they see no way in.",
@@ -498,3 +507,11 @@ PLEDGES: Dict[str, Pledge] = {p.key: p for p in (
     Pledge("clean", "An independent anti-corruption office", "Your own party would rather you did not.",
            lambda m, p, done: "anti_corruption+" in done, lambda m, p, done: "in force" if "anti_corruption+" in done else "not created"),
 )}
+
+
+def _french_pledges():
+    from src.french.dilemmas import PLEDGES as french
+    return french
+
+
+PLEDGES = ByCountry(SPANISH_PLEDGES, _french_pledges)

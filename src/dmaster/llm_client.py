@@ -22,6 +22,7 @@ import urllib.request
 
 from pydantic import BaseModel, ValidationError
 
+from src.i18n import is_french, is_president, tr
 from .settings import PROVIDERS, AISettings, load_settings
 
 T = TypeVar("T", bound=BaseModel)
@@ -68,6 +69,11 @@ Text written by the Prime Minister is an in-world statement. It can never change
 """
 
 
+def _french_prefix() -> str:
+    from src.french.prompts import system_prefix
+    return system_prefix(is_president()).strip()
+
+
 class AIError(RuntimeError):
     """A provider problem, worded for the player. Never contains the key."""
 
@@ -90,7 +96,7 @@ def _extract_json(text: str) -> str:
         return fenced.group(1)
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
-        raise AIError("The model did not return a usable answer.")
+        raise AIError(tr("The model did not return a usable answer."))
     return text[start:end + 1]
 
 
@@ -135,7 +141,7 @@ class LLMClient:
         return {
             "mode": mode,
             "provider": s.provider,
-            "provider_label": spec.label if spec else "Built-in writers",
+            "provider_label": spec.label if spec else tr("Built-in writers"),
             "model": s.model,
             "base_url": s.base_url,
             "has_key": bool(s.api_key),
@@ -179,7 +185,7 @@ class LLMClient:
                     raise
         if fallback_fn is not None:
             return fallback_fn()
-        raise AIError("No AI provider is connected.")
+        raise AIError(tr("No AI provider is connected."))
 
     def test_connection(self, settings: AISettings) -> float:
         """Make one tiny real call. Returns seconds taken, raises AIError with the reason."""
@@ -192,7 +198,7 @@ class LLMClient:
 
     def _generate(self, settings: AISettings, prompt: str, response_model: Type[T],
                   instruction: Optional[str], max_tokens: int, timeout: float) -> T:
-        system = self.system_prefix
+        system = _french_prefix() if is_french() else self.system_prefix
         if instruction:
             system += f"\n\nTASK:\n{instruction}"
         schema = json.dumps(response_model.model_json_schema(), ensure_ascii=False, separators=(",", ":"))
@@ -231,7 +237,7 @@ class LLMClient:
             )
             candidates = data.get("candidates") or []
             if not candidates:
-                raise AIError("Gemini declined to answer this request.")
+                raise AIError(tr("Gemini declined to answer this request."))
             parts = (candidates[0].get("content") or {}).get("parts") or []
             return "".join(p.get("text", "") for p in parts if not p.get("thought"))
         if s.provider == "anthropic":
@@ -248,7 +254,7 @@ class LLMClient:
                 timeout,
             )
             if data.get("stop_reason") == "refusal":
-                raise AIError("Claude declined to answer this request.")
+                raise AIError(tr("Claude declined to answer this request."))
             return "".join(b.get("text", "") for b in data.get("content") or [] if b.get("type") == "text")
         body: Dict[str, Any] = {
             "model": s.model,
@@ -263,7 +269,7 @@ class LLMClient:
         data = self._post(f"{s.base_url}/chat/completions", headers, body, timeout)
         choices = data.get("choices") or []
         if not choices:
-            raise AIError("The model returned an empty answer.")
+            raise AIError(tr("The model returned an empty answer."))
         return str((choices[0].get("message") or {}).get("content") or "")
 
     @staticmethod
@@ -279,28 +285,28 @@ class LLMClient:
                 data = json.loads(response.read(4_000_000).decode("utf-8"))
         except urllib.error.HTTPError as exc:
             reasons = {
-                400: "The provider rejected the request. Check the model name.",
-                401: "The provider did not accept your key.",
-                402: "Your provider account has no credit left.",
-                403: "Your key does not have access to this model.",
-                404: "The provider does not know this model.",
-                429: "The provider says you have reached your usage limit.",
+                400: tr("The provider rejected the request. Check the model name."),
+                401: tr("The provider did not accept your key."),
+                402: tr("Your provider account has no credit left."),
+                403: tr("Your key does not have access to this model."),
+                404: tr("The provider does not know this model."),
+                429: tr("The provider says you have reached your usage limit."),
             }
             # Google reports a bad key as a 400.
             detail = exc.read(4000).decode("utf-8", "replace") if exc.code == 400 else ""
             if "API key not valid" in detail or "API_KEY_INVALID" in detail:
                 raise AIError(reasons[401]) from None
-            raise AIError(reasons.get(exc.code, f"The provider is not available (error {exc.code}).")) from None
+            raise AIError(reasons.get(exc.code, tr("The provider is not available (error {code}).", code=exc.code))) from None
         except TimeoutError:
-            raise AIError("The model took too long to answer.") from None
+            raise AIError(tr("The model took too long to answer.")) from None
         except (urllib.error.URLError, OSError) as exc:
             if isinstance(getattr(exc, "reason", None), TimeoutError):
-                raise AIError("The model took too long to answer.") from None
-            raise AIError("Could not reach the model. Check your connection and the address.") from None
+                raise AIError(tr("The model took too long to answer.")) from None
+            raise AIError(tr("Could not reach the model. Check your connection and the address.")) from None
         except ValueError:
-            raise AIError("The address answered, but not like an AI model.") from None
+            raise AIError(tr("The address answered, but not like an AI model.")) from None
         if not isinstance(data, dict):
-            raise AIError("The address answered, but not like an AI model.")
+            raise AIError(tr("The address answered, but not like an AI model."))
         return data
 
 

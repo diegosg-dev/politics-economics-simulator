@@ -122,11 +122,13 @@ function renderOffice(data) {
  <progress max="100" value="${value}" aria-label="${title}"></progress></article>`;
     })
     .join("");
-  const result = p.election
+  const result = p.election?.second_round && data.country.president
+    ? humanizeKey(p.election.outcome.toLowerCase()) + (p.election.second_round.government_core ? ` · ${p.election.second_round.government_core}%` : "")
+    : p.election
     ? humanizeKey(p.election.outcome.toLowerCase()) +
       " · " +
       p.election.government_coalition_seats +
-      " UC seats"
+      " " + p.blocs.government_core.short_name + " seats"
     : "Government ousted by censure";
   el("outcome").textContent = done ? result : "";
   el("outcome").hidden = !done;
@@ -216,7 +218,7 @@ function renderOffice(data) {
         "Review proposed bills and their political costs.",
         () => go("parliament"),
       );
-    if (!p.action_log.some((t) => t.startsWith("M" + m + ": Met ")))
+    if (!p.action_log.some((t) => t.startsWith("M" + m + ": Met ") || t.startsWith("M" + m + ": Rendez-vous ")))
       action(
         "users-round",
         "Hold a private meeting",
@@ -271,6 +273,7 @@ function chamber(p) {
     0,
   );
   const partner = blocs.find((b) => b.confidence_partner);
+  const core = blocs.find((b) => b.government).short_name;
   const parties = blocs
     .map((b, i) => ({ name: b.name, color: b.color, seats: counts[i] }))
     .sort((a, b) => b.seats - a.seats);
@@ -284,10 +287,11 @@ function chamber(p) {
   ];
   // Sort by angle so each bloc occupies one continuous wedge across all rows.
   const points = [];
-  [26, 29, 32, 35, 38, 42, 45, 49, 54].forEach((count, row) => {
+  const total = counts.reduce((a, b) => a + b, 0), big = total > 400;
+  (big ? seatRows(total, 12, 1.95) : [26, 29, 32, 35, 38, 42, 45, 49, 54]).forEach((count, row) => {
     for (let j = 0; j < count; j++) {
       const angle = (Math.PI * (j + 0.5)) / count,
-        r = 74 + row * 10;
+        r = 74 + row * (big ? 7.3 : 10);
       points.push({
         angle,
         x: 160 - r * Math.cos(angle),
@@ -303,14 +307,14 @@ function chamber(p) {
         .splice(0, counts[i])
         .map(
           ({ x, y }) =>
-            `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.7" fill="${colors[i]}"><title>${escapeHtml(b.name)} · ${counts[i]}</title></circle>`,
+            `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${big ? 2.75 : 3.7}" fill="${colors[i]}"><title>${escapeHtml(b.name)} · ${counts[i]}</title></circle>`,
         )
         .join(""),
     )
     .join("");
-  return `<svg viewBox="0 0 320 163" role="img" aria-label="${seats} UC seats out of 350">${dots}<text x="160" y="130">${seats}</text><text x="160" y="149">UC seats</text></svg>
+  return `<svg viewBox="0 0 320 163" role="img" aria-label="${seats} ${core} seats out of ${total}">${dots}<text x="160" y="130">${seats}</text><text x="160" y="149">${core} seats</text></svg>
  <div class="party-key">${legend.map((item) => `<span><i style="background:${item.color}"></i>${escapeHtml(item.name)}<b>${item.seats}</b></span>`).join("")}</div>
- <div class="majority">${p.election ? p.election.partner_seats + " seats held by potential partners" : "UC + " + partner.short_name + " · " + (seats + partner.seats) + " seats if both vote together"}</div>`;
+ <div class="majority">${p.election ? p.election.partner_seats + " seats held by potential partners" : core + " + " + partner.short_name + " · " + (seats + partner.seats) + " seats if both vote together"}</div>`;
 }
 function showDocket() {
   go("parliament");
@@ -330,14 +334,23 @@ function openDialog(kind) {
       "How to play",
       `<p>You lead Unión Cívica, a centre-right minority government in Spain. The people and parties are fictional. In month 48 voters elect a new Congress.</p><h3>Say what you want</h3><p>Write a decision on your desk in your own words. The office turns it into measures, tells you what it could not do, and shows who will be for and against.</p><h3>Look ahead</h3><p>Before you decide, ask the ministry for a forecast. It gives a likely range, not an answer: about one time in five, reality lands outside it. Nobody can see side effects that nobody expects, and parties and judges can surprise you too.</p><h3>Choose how</h3><p>An order is quick but limited. A decree works at once, and Congress must confirm it next month. A bill takes three months and needs more yes than no votes. From October to December you can also put money and tax rates in the budget.</p><h3>Live with it</h3><p>Every month the desk shows what changed and how much of it is yours, measured against a Spain that never took the decision. Crises will not wait: if you ignore one, that has a price too.</p><h3>Political capital</h3><p>Decisions, meetings and crises spend it. It drifts back towards what your approval and your cabinet’s unity can support.</p><h3>AI model</h3><p>Connect a model on your desk to have your words read with judgement, the cast played live and the press written each month. The game also works without one.</p>`,
     );
-  if (kind === "restart")
+  if (kind === "restart") {
     dialog(
       "New campaign",
-      `<form onsubmit="resetSim(event)"><p>This replaces the current campaign for everyone using this server.</p>
- <label>Starting scenario<select name="scenario"><option value="baseline_consensus">Unión Cívica · 133 seats, 52 outside allies</option><option value="fragmented_cortes">Fragmented Congress · 118 UC seats</option><option value="stagflation_energy_shock">Energy shock · 5.8% inflation</option><option value="sovereign_spread_crisis">Debt crisis · frozen budget</option></select></label>
+      `<form onsubmit="resetSim(event)"><p>This replaces the campaign you are playing.</p>
+ <label>Country<select name="country">${Object.entries(COUNTRY_CHOICES).map(([code, c]) => `<option value="${code}" ${code === latestPayload.country.code ? "selected" : ""}>${c.option}</option>`).join("")}</select></label>
+ <label>Starting scenario<select name="scenario"></select></label>
  <label>Simulation seed<input name="seed" type="number" min="0" max="4294967295" required value="${latestPayload.seed}"></label>
  <label><input name="shocks" type="checkbox" ${latestPayload.enable_stochastic_shocks ? "checked" : ""}> Random shocks</label><button class="primary">Replace campaign</button></form>`,
     );
+    const form = el("modal-content").querySelector("form");
+    const fill = () => {
+      form.elements.scenario.innerHTML = Object.entries(COUNTRY_CHOICES[form.elements.country.value].scenarios)
+        .map(([id, title]) => `<option value="${id}">${title}</option>`).join("");
+    };
+    form.elements.country.onchange = fill;
+    fill();
+  }
   if (kind === "skip") {
     const remaining = p.election_month - p.month_tick;
     dialog(
@@ -431,6 +444,44 @@ async function stepMonths(months, ignoring = false) {
     );
   }
 }
+// Each country is named in its own language, whatever the page is written in.
+const COUNTRY_CHOICES = {
+  es: {
+    option: "Spain · in English",
+    title: "Spain", play: "Play in English", detail: "133 of 350 seats, seventeen regions with their own parties, and expensive rent.",
+    scenarios: {
+      baseline_consensus: "Unión Cívica · 133 seats, 52 outside allies",
+      fragmented_cortes: "Fragmented Congress · 118 UC seats",
+      stagflation_energy_shock: "Energy shock · 5.8% inflation",
+      sovereign_spread_crisis: "Debt crisis · frozen budget",
+    },
+  },
+  fr: {
+    option: "France · Premier ministre · en français",
+    title: "France · Premier ministre", play: "Jouer en français", detail: "188 sièges sur 577, un gros déficit, la rue, et l’article 49.3.",
+    scenarios: {
+      baseline_consensus: "Cap Républicain · 188 sièges, 76 députés qui s’abstiennent",
+      fragmented_cortes: "Assemblée éclatée · 158 sièges",
+      stagflation_energy_shock: "Choc énergétique · 5,8 % d’inflation",
+      sovereign_spread_crisis: "Crise de la dette · budget bloqué",
+    },
+  },
+};
+COUNTRY_CHOICES["fr-president"] = {
+  ...COUNTRY_CHOICES.fr,
+  option: "France · Président de la République · en français",
+  title: "France · Président", detail: "Cinq ans à l’Élysée : nommer le Premier ministre, dissoudre, convoquer un référendum, et se faire réélire.",
+};
+function chooseCountry() {
+  dialog(
+    "Choose a country · Choisissez un pays",
+    `<div class="countries">${Object.entries(COUNTRY_CHOICES).map(([code, c]) => `<button type="button" data-country="${code}" lang="${code.slice(0, 2) === "fr" ? "fr" : "en"}"><i class="flag ${code.slice(0, 2)}"></i><span><b>${c.title}</b><small>${c.detail}</small><em>${c.play}</em></span></button>`).join("")}</div>`,
+  );
+  el("modal-content").querySelectorAll("[data-country]").forEach((b) => (b.onclick = () => {
+    modal.close();
+    campaignRequest("/api/reset", { country: b.dataset.country, seed: Math.floor(Math.random() * 1e6) }, null);
+  }));
+}
 async function resetSim(e) {
   e.preventDefault();
   const form = new FormData(e.target);
@@ -438,6 +489,7 @@ async function resetSim(e) {
   const data = await campaignRequest(
     "/api/reset",
     {
+      country: form.get("country"),
       scenario: form.get("scenario"),
       seed: Number(form.get("seed")),
       enable_stochastic_shocks: form.has("shocks"),
@@ -476,6 +528,7 @@ function draftCustomBill() {
 }
 setBusy(true);
 fetchState()
+  .then(() => latestPayload.fresh && chooseCountry())
   .catch(() =>
     showPlayerNotice("Could not load campaign. Reload to retry.", true),
   )
@@ -495,8 +548,8 @@ function renderParties(p) {
     seats: p.election?.seats[b.bloc_id] ?? b.seats,
   }));
   document.querySelector(".caucuses summary span").textContent = p.election
-    ? "350 seats · election result"
-    : "350 seats · fictional legislature";
+    ? latestPayload.country.seats + " seats · election result"
+    : latestPayload.country.seats + " seats · fictional legislature";
   const vote = p.budget_vote;
   el("budget-votes").innerHTML = vote
     ? `<b>If the vote were today · about ${vote.ayes} yes, ${vote.nays} no, ${vote.abstentions} abstain · ${inTen(vote.chance).toLowerCase()}</b><div class="vote-lines">${parties.map((b, i) => `<button onclick="openDelegation(${i})">${escapeHtml(b.short_name)} · ${vote.bloc_line[b.bloc_id]}</button>`).join("")}</div>`

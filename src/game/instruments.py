@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 import re
 from typing import Dict, Optional, Sequence, Tuple
 
+from src.i18n import ByCountry, ListByCountry, number, tr
 from src.hard_layer import ImpactTier as Tier, LagArchetype as Lag, MacroState, TargetVariable as TV
 from src.hard_layer.levers import read_lever
 
@@ -68,11 +69,12 @@ class Instrument:
     down_name: str = ""
     example: str = ""
     needs_existing: bool = False   # Can only be undone if this government did it
+    said: str = ""                 # The label in the middle of a sentence, when it is not obvious
 
     @property
     def noun(self) -> str:
         """The label as it reads in the middle of a sentence."""
-        return _NOUNS.get(self.key, self.label[0].lower() + self.label[1:])
+        return self.said or _NOUNS.get(self.key, self.label[0].lower() + self.label[1:])
 
     @property
     def is_reform(self) -> bool:
@@ -88,29 +90,34 @@ class Instrument:
 
     def show(self, value: float) -> str:
         if self.unit == "percent":
-            return f"{value:.1f}%".replace(".0%", "%")
+            return tr("{value}%", value=_round(value))
         if self.unit == "eur_month":
-            return f"€{value:,.0f} a month"
+            return tr("€{value:,.0f} a month", value=value)
         if self.unit == "bn_year":
-            return f"€{value:,.1f}bn a year"
+            return tr("€{value:,.1f}bn a year", value=value)
         if self.unit == "years":
-            return f"{value:.1f} years".replace(".0 ", " ")
+            return tr("{value} years", value=_round(value))
         if self.unit == "months":
-            return f"{value:.0f} months' pay"
+            return tr("{value:.0f} months' pay", value=value)
         if self.unit == "switch":
-            return "on" if value > 0.5 else "off"
-        return f"{value:.2f}"
+            return tr("on") if value > 0.5 else tr("off")
+        return number(value, ".2f")
 
     def show_change(self, delta: float) -> str:
         sign = "+" if delta > 0 else "−"
         size = abs(delta)
         if self.unit == "percent":
-            return f"{sign}{size:.1f} points"
+            return sign + tr("{size:.1f} points", size=size)
         if self.unit == "eur_month":
-            return f"{sign}€{size:,.0f} a month"
+            return sign + tr("€{value:,.0f} a month", value=size)
         if self.unit == "bn_year":
-            return f"{sign}€{size:,.1f}bn a year"
+            return sign + tr("€{value:,.1f}bn a year", value=size)
         return f"{sign}{self.show(size)}"
+
+
+def _round(value: float) -> str:
+    """One decimal, or none when it is a zero."""
+    return number(value, ".0f" if f"{value:.1f}".endswith(".0") else ".1f")
 
 
 _NOUNS = {
@@ -652,8 +659,22 @@ _ALL: Sequence[Instrument] = (
 _LADDER = [Tier.SEVERE_DECREASE, Tier.MODERATE_DECREASE, Tier.MINOR_DECREASE, Tier.NEUTRAL,
            Tier.MINOR_INCREASE, Tier.MODERATE_INCREASE, Tier.HIGH_INCREASE]
 
-INSTRUMENTS: Dict[str, Instrument] = {item.key: item for item in _ALL}
-PATTERNS = {key: re.compile(rf"(?<!\w)(?:{item.words})") for key, item in INSTRUMENTS.items()}
+SPANISH_INSTRUMENTS: Dict[str, Instrument] = {item.key: item for item in _ALL}
+
+
+def _french_instruments() -> Dict[str, Instrument]:
+    from src.french.instruments import INSTRUMENTS as french
+    return french
+
+
+INSTRUMENTS = ByCountry(SPANISH_INSTRUMENTS, _french_instruments)
+
+
+def _patterns(items: Dict[str, Instrument]):
+    return {key: re.compile(rf"(?<!\w)(?:{item.words})") for key, item in items.items()}
+
+
+PATTERNS = ByCountry(_patterns(SPANISH_INSTRUMENTS), lambda: _patterns(_french_instruments()))
 
 
 def reform_effects(item: Instrument, increase: bool, size: float) -> list[Effect]:
@@ -671,7 +692,7 @@ def reform_effects(item: Instrument, increase: bool, size: float) -> list[Effect
 
 
 # Things people reasonably ask for that a Spanish Prime Minister cannot order.
-OUTSIDE_POWER = (
+SPANISH_OUTSIDE_POWER = (
     (re.compile(r"interest rates?|euribor|\becb\b|\bbce\b|tipos de inter[eé]s|print money|monetary"),
      "Interest rates are set in Frankfurt, not Madrid. You can lower inflation at home or reduce the deficit, which brings down what Spain itself pays."),
     (re.compile(r"devalu|leave the euro|peseta|exit the eu|leave the eu|salir (?:del euro|de la ue)|spexit"),
@@ -685,6 +706,14 @@ OUTSIDE_POWER = (
 )
 
 
+def _french_outside():
+    from src.french.instruments import OUTSIDE_POWER as french
+    return french
+
+
+OUTSIDE_POWER = ListByCountry(SPANISH_OUTSIDE_POWER, _french_outside)
+
+
 def describe_reach() -> list[dict]:
     """The areas a player can act on, for the interface and for the AI prompt."""
     return [
@@ -692,14 +721,14 @@ def describe_reach() -> list[dict]:
             "key": item.key, "label": item.label, "example": item.example, "unit": item.unit,
             "authority": item.authority, "normal": item.normal, "largest": item.largest,
             "low": item.low, "high": item.high, "reform": item.is_reform,
-            "up": item.up_name or f"Raise: {item.label}", "down": item.down_name or f"Lower: {item.label}",
+            "up": item.up_name or tr("Raise: {label}", label=item.label), "down": item.down_name or tr("Lower: {label}", label=item.label),
         }
-        for item in _ALL
+        for item in INSTRUMENTS.values()
     ]
 
 
 # Goals are not measures. The player gets concrete ways to pursue them.
-GOALS = (
+SPANISH_GOALS = (
     (re.compile(r"\brents?\b|\balquiler(?:es)?\b|housing (?:crisis|costs?|prices?)|house prices?|precio de la vivienda"),
      "rents", ("Cap rent rises", "Build 50,000 affordable homes", "Ban new tourist flats in crowded cities", "Approve building permits in 90 days")),
     (re.compile(r"unemployment|\bjobs?\b|employment|\bparo\b|desempleo|empleos?"),
@@ -715,3 +744,11 @@ GOALS = (
     (re.compile(r"emigrat|brain drain|leaving (?:spain|the country)|fuga de cerebros"),
      "keeping young people here", ("Invest €2bn a year in research", "Spend €2bn on hiring young people", "Build 50,000 affordable homes")),
 )
+
+
+def _french_goals():
+    from src.french.instruments import GOALS as french
+    return french
+
+
+GOALS = ListByCountry(SPANISH_GOALS, _french_goals)

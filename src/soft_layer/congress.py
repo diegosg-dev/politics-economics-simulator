@@ -3,6 +3,8 @@
 from collections import Counter
 from typing import Dict
 
+from src.i18n import ListByCountry
+
 from .state import ParliamentaryBloc, PoliticalState, VoteBreakdown
 
 
@@ -26,7 +28,7 @@ def count_party(result: VoteBreakdown, party: ParliamentaryBloc, support: float)
 
 # District magnitudes grouped by autonomous community. The regional vote weights
 # are scenario assumptions, not polling. Each party competes only on its own lists.
-DISTRICTS = (
+SPANISH_DISTRICTS = (
     ((6, 8, 6, 7, 5, 5, 11, 12), {"south": 11}),  # Andalucía
     ((3, 3, 7, 7, 8, 5), {}),  # Aragón, Asturias, Balears, Cantabria
     ((8, 7), {"islands": 14}),
@@ -42,6 +44,14 @@ DISTRICTS = (
     ((4, 6, 8), {"basque": 26, "basque_left": 27}),
     ((4, 1, 1), {}),  # La Rioja, Ceuta, Melilla
 )
+
+
+def _french_districts():
+    from src.french.politics import DISTRICTS as french
+    return french
+
+
+DISTRICTS = ListByCountry(SPANISH_DISTRICTS, _french_districts)
 
 
 def allocate_seats(weights: Dict[str, float], magnitude: int) -> Counter:
@@ -63,6 +73,7 @@ def general_election(state: PoliticalState, intention: float, youth_approval: fl
         "social": 29 + .12 * (50 - state.government_approval),
         "national": 16 + .05 * (70 - state.government_cohesion),
     }
+    chamber = sum(sum(sizes) for sizes, _ in DISTRICTS)
     seats = dict.fromkeys(state.blocs, 0)
     shares = dict.fromkeys(state.blocs, 0.0)
     for magnitudes, local in DISTRICTS:
@@ -75,5 +86,5 @@ def general_election(state: PoliticalState, intention: float, youth_approval: fl
             won = allocate_seats(weights, size)
             for key, votes in weights.items():
                 seats[key] += won[key]
-                shares[key] += 100 * votes / total * size / 350
+                shares[key] += 100 * votes / total * size / chamber
     return shares, seats

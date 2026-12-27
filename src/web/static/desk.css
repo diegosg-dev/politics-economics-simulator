@@ -173,3 +173,24 @@
 .narration blockquote p { font: 400 15.5px/1.5 var(--serif); }
 .narration cite { font-style: normal; font-size: 12px; color: var(--text-muted); }
 .routes input, .pledge-grid input { margin-top: 4px; align-self: flex-start; flex: none; }
+
+/* ------------------------------------------------- choosing a country, 49.3 */
+.countries { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.countries button { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; text-align: left; white-space: normal; height: auto; }
+.countries button > span { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+.countries b { font-size: 18px; }
+.countries small { color: var(--text-muted); line-height: 1.45; }
+.countries em { font-style: normal; font-weight: 600; color: var(--accent); }
+.flag { display: block; height: 74px; }
+.flag.es { background: linear-gradient(#aa151b 25%, #f1bf00 25% 75%, #aa151b 75%); }
+.presidency .premier { display: flex; gap: 14px; align-items: center; margin: 6px 0 10px; }
+.presidency .portrait { width: 64px; height: 64px; border-radius: 50%; flex: none; }
+.presidency .premier p { margin: 2px 0 0; }
+.presidency details { border-top: 1px solid var(--border); padding: 10px 0; }
+.presidency summary { cursor: pointer; font-weight: 600; }
+.presidency .route-cost em { font-style: normal; }
+.flag.fr { background: linear-gradient(90deg, #1f3a78 33.33%, #fff 33.33% 66.66%, #ce2b37 66.66%); }
+#budget-force { margin-bottom: 12px; }
+#budget-force[hidden] { display: none; }
+#budget-force label { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+#budget-force span { display: flex; flex-direction: column; gap: 3px; }

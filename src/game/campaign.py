@@ -6,7 +6,8 @@ import copy
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.dmaster.llm_client import offline
-from src.hard_layer import DiegeticDiagnosticClue, HardLayerEngine, MacroState
+from src.i18n import is_french, set_country, tr
+from src.hard_layer import DiegeticDiagnosticClue, HardLayerEngine, MacroState, create_initial_france_state
 from src.soft_layer import PoliticalEngine
 
 from .decisions import Desk
@@ -16,8 +17,10 @@ from .foresight import fork_engine
 class Campaign:
     """Own one economy and one political world for a complete presidential term."""
 
-    def __init__(self, seed: int = 42, enable_stochastic_shocks: bool = True, story: bool = False) -> None:
-        self.hard = HardLayerEngine(seed=seed, enable_stochastic_shocks=enable_stochastic_shocks)
+    def __init__(self, seed: int = 42, enable_stochastic_shocks: bool = True, story: bool = False,
+                 country: str = "es") -> None:
+        self.country = set_country(country).code  # Everything below is written for this country
+        self.hard = HardLayerEngine(create_initial_france_state() if is_french() else None, seed=seed, enable_stochastic_shocks=enable_stochastic_shocks)
         self.politics = PoliticalEngine(seed=seed)
         self.bookmarks: Dict[str, Dict[str, Any]] = {}
         self.desk: Optional[Desk] = Desk(self, seed=seed, story=story)
@@ -29,6 +32,7 @@ class Campaign:
         state = self.politics.state
         twin.politics = copy.deepcopy(self.politics, {id(state.news): [], id(state.correspondence): []})
         twin.politics.assume_budget_passes = True
+        twin.country = self.country
         twin.bookmarks = {}
         twin.desk = None
         return twin
@@ -69,7 +73,7 @@ class Campaign:
     def restore_bookmark(self, name: str) -> None:
         """Restores a saved bookmark for testing counterfactual decisions."""
         if name not in self.bookmarks:
-            raise ValueError(f"Bookmark '{name}' does not exist.")
+            raise ValueError(tr("Bookmark '{name}' does not exist.", name=name))
         bm = self.bookmarks[name]
         self.hard.state = copy.deepcopy(bm["hard_state"])
         self.politics.state = copy.deepcopy(bm["politics_state"])

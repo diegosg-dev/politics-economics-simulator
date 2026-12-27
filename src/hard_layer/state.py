@@ -38,6 +38,67 @@ class SectorId(IntEnum):
     PUBLIC_SECTOR = 7           # 7. Public Sector (Health, Ed, Admin)
 
 
+@dataclass(frozen=True)
+class CountryBase:
+    """What is normal in the simulated country.
+
+    The model was calibrated on Spain, so its behaviour is written as deviations
+    from these levels. ``money`` and ``people`` are the size of the country next
+    to Spain, for limits that are amounts rather than rates.
+    """
+    code: str = "es"
+    money: float = 1.0
+    people: float = 1.0
+    monthly_gdp: float = 120.0
+    unemployment: float = 0.115
+    youth_unemployment: float = 0.265
+    youth_unemployment_ratio: float = 2.15
+    nairu_floor: float = 0.06
+    nairu_ceiling: float = 0.24
+    spread_bps: float = 65.0
+    corporate_tax: float = 0.23
+    minimum_wage_k: float = 1.134
+    firing_cost: float = 20.0
+    labor_tax_wedge: float = 0.497
+    retirement_age: float = 65.0
+    retirement_floor: float = 62.0
+    extra_pay_months: tuple = (6, 11)
+    public_payroll_bn: float = 8.1 + 3.7 + 1.8 + 3.3
+    public_permanent: float = 3.05
+    public_temporary: float = 0.68
+    admin_bn: float = 3.3
+    regional_bn: float = 6.6
+    infrastructure_bn: float = 2.5
+    research_bn: float = 1.45
+    green_capex_bn: float = 1.075
+    energy_support_bn: float = 0.4
+    youth_hiring_bn: float = 0.3
+    higher_ed_bn: float = 1.8
+    health_bn: float = 8.1
+    basic_ed_bn: float = 3.7
+    brain_drain_thousands: float = 2.5
+    immigration_thousands: float = 20.5
+    fertility: float = 1.18
+    youth_income: float = 1.0        # Money going to the young, next to Spain
+    youth_temp_share: float = 0.24
+    poverty_rate: float = 0.180
+    income_gini: float = 0.340
+    state_capacity: float = 0.78
+    credibility: float = 0.78
+    deficit_tolerance: float = 0.030
+    expected_deficit_anchor: float = 0.020
+    # The point where the automatic deficit surcharge starts, and where it stops.
+    fiscal_rule_trigger: float = 0.035
+    fiscal_rule_release: float = 0.025
+    # Opening deficit that voters, partners and Brussels are used to.
+    usual_deficit: float = 0.035
+    green_share: float = 0.42
+
+    @property
+    def money_per_person(self) -> float:
+        return self.money / self.people
+
+
 @dataclass
 class ExogenousState:
     r"""
@@ -688,6 +749,7 @@ class BudgetState:
 @dataclass
 class MacroState:
     """Complete Monthly Snapshot of the Stock-Flow Consistent (SFC) Hard Layer (v2.2)."""
+    base: CountryBase = field(default_factory=CountryBase)
     month_tick: int = 0
     exogenous: ExogenousState = field(default_factory=ExogenousState)
     cohorts: Dict[CohortId, CohortState] = field(default_factory=dict)

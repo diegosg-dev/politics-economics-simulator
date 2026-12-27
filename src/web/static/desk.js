@@ -3,7 +3,13 @@
 const desk = { month: -1, draft: null, draftId: "", route: "", vision: null, answering: false, open: "", metric: {}, ai: null };
 const BLUE = "#1f6fb2", RUST = "#b4532a", GRAY = "#7d8a86";
 const esc = (value) => escapeHtml(String(value ?? ""));
-const EXAMPLES = [
+const FRENCH = document.documentElement.lang === "fr";
+const EXAMPLES = FRENCH ? [
+  "Plafonner la hausse des loyers à 2 %",
+  "Porter le SMIC à 1 950 €",
+  "Taxer les banques pour embaucher des infirmières",
+  "Rétablir l’ISF",
+] : [
   "Freeze rents in big cities",
   "Raise the minimum wage to €1,250",
   "Tax the banks to hire more nurses",
@@ -16,6 +22,7 @@ pages.desk = ["Your desk", "Say what you want to do, weigh where it may lead, an
 
 el("exec-panel-briefing").insertAdjacentHTML("beforebegin", `
 <div class="executive-tab-panel desk" id="exec-panel-desk">
+  <div id="desk-presidency"></div>
   <div id="desk-programme"></div>
   <div id="desk-news"></div>
   <div id="desk-crisis"></div>
@@ -120,7 +127,7 @@ function odds(up) {
 const oddsClass = (up, good) => (Math.max(up, 1 - up) < 0.7 ? "" : verdictClass(up - 0.5, good));
 const inTen = (chance) => (chance >= 0.97 ? "Safe today" : chance <= 0.03 ? "Lost today" : `About ${Math.min(9, Math.max(1, Math.round(chance * 10)))} in 10 to pass`);
 const verdictClass = (value, good) => (value * good > 0 ? "pos" : "neg");
-const euros = (v) => (v ? (v > 0 ? "+" : "−") + "€" + Math.abs(v).toLocaleString("en-GB") : "€0");
+const euros = (v) => (v ? (v > 0 ? "+" : "−") + (FRENCH ? Math.abs(v).toLocaleString("fr-FR") + " €" : "€" + Math.abs(v).toLocaleString("en-GB")) : FRENCH ? "0 €" : "€0");
 
 /* --------------------------------------------------------- looking ahead */
 
@@ -196,7 +203,7 @@ function renderDraft() {
 function routeHtml(r) {
   const vote = r.vote && `<em class="${r.vote.chance >= 0.7 ? "pos" : r.vote.chance <= 0.3 ? "neg" : ""}">${inTen(r.vote.chance)}</em><em>${r.vote.ayes_low === r.vote.ayes_high ? r.vote.ayes_low : `${r.vote.ayes_low}–${r.vote.ayes_high}`} yes votes</em>`;
   return `<label class="${r.available ? "" : "closed"}"><input type="radio" name="route" value="${r.id}" ${r.available ? "" : "disabled"}><span><b>${esc(r.label)}</b><small>${esc(r.when)}</small>
-    <span>${esc(r.available ? r.note : r.reason)}</span>${r.available ? `<span class="route-cost">${vote || ""}<em>${Math.round(r.cost)} capital</em>${r.legitimacy ? `<em>${r.legitimacy} legitimacy</em>` : ""}</span>` : ""}</span></label>`;
+    <span>${esc(r.available ? r.note : r.reason)}</span>${r.available && r.censure ? `<span class="${r.censure.chance > 0.1 ? "neg" : ""}">${censureText(r.censure)}</span>` : ""}${r.available && r.referendum ? `<span>Le oui aurait entre ${r.referendum.low} et ${r.referendum.high} %. <b class="${r.referendum.chance >= 0.7 ? "pos" : r.referendum.chance <= 0.3 ? "neg" : ""}">${inTen(r.referendum.chance)}</b></span>` : ""}${r.available ? `<span class="route-cost">${vote || ""}<em>${Math.round(r.cost)} capital</em>${r.legitimacy ? `<em>${r.legitimacy} legitimacy</em>` : ""}</span>` : ""}</span></label>`;
 }
 function clearDraft() {
   Object.assign(desk, { draft: null, draftId: "", route: "", vision: null });
@@ -248,7 +255,7 @@ function decideDraft(button) {
     el("composer-text").value = "";
     renderDraft();
     renderDashboard(data.state);
-    showPlayerNotice(decision.status === "IN_PARLIAMENT" ? `Sent to Congress. The vote is in month ${decision.vote_month}.` : decision.status === "IN_BUDGET" ? "Added to the budget draft. Congress votes in December." : `Decided: ${decision.title}.`);
+    showPlayerNotice(decision.status === "IN_PARLIAMENT" ? `Sent to Congress. The vote is in month ${decision.vote_month}.` : decision.status === "REFERENDUM" ? `Referendum called for month ${decision.vote_month}.` : decision.status === "IN_BUDGET" ? "Added to the budget draft. Congress votes in December." : `Decided: ${decision.title}.`);
   });
 }
 
@@ -283,12 +290,42 @@ function hint(d) {
   if (link) link.onclick = () => { desk.answering = false; hint(d); };
 }
 
+/* ------------------------------------------------------------- présidence */
+
+// Only a French campaign has a President, so these texts are written in French.
+function renderPresidency(data) {
+  const host = el("desk-presidency"), p = data.desk.presidency;
+  if (!p || data.politics.campaign_status !== "ACTIVE") return host.replaceChildren();
+  const pm = p.prime_minister && person(p.prime_minister), vote = p.assembly_election_month, out = p.dissolution.outlook;
+  const effects = (c) => [...c.parties.map((x) => [x.name, x.points]), ["Cohésion", c.cohesion]]
+    .map(([name, n]) => `<em class="${n > 0 ? "pos" : "neg"}">${esc(name)} ${n > 0 ? "+" : "−"}${Math.abs(n)}</em>`).join("");
+  const state = vote != null ? `Assemblée dissoute. Les électeurs votent au mois ${vote}.`
+    : !pm ? "Matignon est vide. Sans gouvernement, vous ne pouvez rien décider."
+    : p.cohabitation ? "Cohabitation : ce gouvernement a son propre programme. Vous ne ferez passer que ce que la gauche accepte."
+    : `En fonction depuis le mois ${p.since}.`;
+  host.innerHTML = `<section class="exec-card presidency"><div class="eyebrow">Élysée</div>
+    <div class="premier">${pm ? portrait(pm) : ""}<div><h2>${pm ? esc(pm.name) : "Qui nommez-vous à Matignon ?"}</h2>${pm ? `<b>${esc(pm.role)}</b>` : ""}<p>${state}</p></div></div>
+    <details ${pm || vote != null ? "" : "open"}><summary>${pm ? "Changer de Premier ministre" : "Les candidats"} · ${p.cost ? `${p.cost} capital` : "sans coût"}</summary>
+      <div class="options">${p.candidates.map((c) => `<article><h3>${esc(c.name)}</h3><small>${esc(c.title)}</small><p>${esc(c.detail)}</p><div class="route-cost">${effects(c)}</div>
+        <div class="option-actions"><button type="button" class="primary" data-appoint="${c.id}" ${c.problem ? "disabled" : ""}>Nommer</button><small>${esc(c.problem)}</small></div></article>`).join("")}</div>
+      <p class="muted">Les points sont le soutien que chaque parti gagne ou perd tant que cette personne gouverne.</p></details>
+    <details><summary>Dissoudre l’Assemblée · ${p.dissolution.cost} capital</summary>
+      <p>${out ? `Si l’on votait aujourd’hui, votre parti aurait entre ${out.low} et ${out.high} sièges. Il en a ${out.now}. ${out.cohabitation < 0.03 ? "Une victoire de la gauche est très improbable." : `Risque de cohabitation : environ ${Math.round(100 * out.cohabitation)} %.`}` : esc(p.dissolution.problem)}</p>
+      <button type="button" id="dissolve" ${p.dissolution.problem ? "disabled" : ""}>Dissoudre</button></details></section>`;
+  const act = (button, label, path, body, done) => deskAction(button, label, async () => { renderDashboard(await deskCall(path, body)); showPlayerNotice(done); });
+  host.querySelectorAll("[data-appoint]").forEach((b) => (b.onclick = () => act(b, "Nomination…", "/politics/prime-minister", { person: b.dataset.appoint }, `Vous avez nommé ${person(b.dataset.appoint).name}.`)));
+  el("dissolve").onclick = () => {
+    dialog("Dissoudre l’Assemblée ?", `<p>Les électeurs votent le mois prochain. C’est irréversible, et impossible à refaire pendant un an.</p>${out ? `<p>${out.low} à ${out.high} sièges pour votre parti, contre ${out.now} aujourd’hui. Si la gauche l’emporte, elle gouvernera.</p>` : ""}<button class="primary" id="dissolve-yes">Dissoudre l’Assemblée</button>`);
+    el("dissolve-yes").onclick = () => { modal.close(); act(el("dissolve"), "Dissolution…", "/politics/dissolve", {}, "L’Assemblée est dissoute."); };
+  };
+}
+
 /* --------------------------------------------------------------- programme */
 
 function renderProgramme(d) {
   const host = el("desk-programme");
   if (d.can_pledge) {
-    host.innerHTML = `<form class="exec-card pledges"><div class="eyebrow">Before you start</div><h2>What did you promise?</h2><p>Choose three. Voters will check them before the election in month 48.</p>
+    host.innerHTML = `<form class="exec-card pledges"><div class="eyebrow">Before you start</div><h2>What did you promise?</h2><p>Choose three. Voters will check them before the election in month ${d.election_month}.</p>
       <div class="pledge-grid">${d.pledges.map((p) => `<label><input type="checkbox" name="pledge" value="${p.key}"><span><b>${esc(p.label)}</b><small>${esc(p.detail)}</small></span></label>`).join("")}</div><button class="primary" disabled>Choose three</button></form>`;
     const form = host.firstElementChild, button = form.querySelector("button");
     form.onchange = () => {
@@ -321,7 +358,7 @@ function renderReport(d) {
   const host = el("desk-report"), r = d.report;
   renderNews(d);
   if (!r) return host.replaceChildren();
-  host.innerHTML = `<section class="exec-card report"><h2>What is yours and what is not</h2><p class="muted">The change since you took office. “Your decisions” is measured against copies of Spain in which each decision was never taken. How people take your handling of a crisis moves voter mood, and counts under “Everything else”.</p>
+  host.innerHTML = `<section class="exec-card report"><h2>What is yours and what is not</h2><p class="muted">The change since you took office. “Your decisions” is measured against copies of the country in which each decision was never taken. How people take your handling of a crisis moves voter mood, and counts under “Everything else”.</p>
     <div class="table-scroll"><table class="causes"><thead><tr><th></th><th>Now</th><th>This month</th><th>Since the start</th><th>Your decisions</th><th>Everything else</th><th>Biggest part</th></tr></thead><tbody>${r.rows.map((row) => `<tr>
       <th>${esc(row.label)}</th><td><b>${row.now.toFixed(row.digits)}</b> <small>${row.unit === "index" ? "" : esc(row.unit)}</small></td><td>${signed(row.month_change, row.digits)}</td><td>${signed(row.since_start, row.digits)}</td>
       <td class="${Math.abs(row.yours) < 0.05 ? "" : verdictClass(row.yours, row.good)}">${signed(row.yours, row.digits)}</td><td>${signed(row.world, row.digits)}</td>
@@ -331,7 +368,7 @@ function renderReport(d) {
 
 /* ------------------------------------------------------------------ ledger */
 
-const STATUS = { IN_FORCE: "In force", IN_PARLIAMENT: "Waiting for a vote", IN_BUDGET: "In the budget draft", REJECTED: "Rejected by Congress", ANNULLED: "Struck down by the court", DONE: "Done" };
+const STATUS = { IN_FORCE: "In force", IN_PARLIAMENT: "Waiting for a vote", REFERENDUM: "Voters decide", IN_BUDGET: "In the budget draft", REJECTED: "Rejected by Congress", ANNULLED: "Struck down by the court", DONE: "Done" };
 function renderLedger(d) {
   const host = el("desk-ledger");
   if (!d.decisions.length) return host.replaceChildren();
@@ -358,7 +395,7 @@ function ledgerBody(host, r, d) {
   host.innerHTML = `<ul class="measures">${r.changes.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
     ${r.revealed.map((x) => `<p class="notice">${icon("flag")}<span><b>Month ${x.month}. Nobody warned you:</b> ${esc(x.text)}</span></p>`).join("")}
     ${key ? `<div class="chips">${keys.map((k) => `<button type="button" data-metric="${k}" aria-pressed="${k === key}">${esc(d.metrics[k].label)}</button>`).join("")}</div>
-      <p class="muted">Difference this decision made to ${esc(d.metrics[key].label.toLowerCase())}. Zero is Spain without it.</p>${r.held ? `<p><b>${esc(surprise(r.held))}</b></p>` : ""}<div class="series-key"><span><i style="background:${RUST}"></i>Measured</span>${r.forecast ? bandKey("The range you were given", BLUE) : ""}</div><div class="plot wide"></div>
+      <p class="muted">Difference this decision made to ${esc(d.metrics[key].label.toLowerCase())}. Zero is the country without it.</p>${r.held ? `<p><b>${esc(surprise(r.held))}</b></p>` : ""}<div class="series-key"><span><i style="background:${RUST}"></i>Measured</span>${r.forecast ? bandKey("The range you were given", BLUE) : ""}</div><div class="plot wide"></div>
       ${r.frozen ? '<p class="muted">Measuring has stopped. After this long, too much else has changed.</p>' : ""}
       <h4>People, right now</h4><div class="people-now">${d.people.map((p) => { const s = r.impact["person:" + p.key]; const v = Math.round(s.at(-1)); return `<span><b>${euros(v)}</b><small>${esc(p.name)}</small></span>`; }).join("")}</div>`
       : `<p class="muted">${r.status === "DONE" ? "This was a public act. It changed minds, not figures." : r.status === "IN_FORCE" ? "It starts now. Come back next month." : "It has not taken effect."}</p>`}`;
@@ -450,6 +487,7 @@ function renderDesk(data) {
     Object.assign(desk, { month: d.month, seed: data.seed, answering: false });
     renderDraft();
   }
+  renderPresidency(data);
   renderProgramme(d);
   renderCrisis(d);
   hint(d);

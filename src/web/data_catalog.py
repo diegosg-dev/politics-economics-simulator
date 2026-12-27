@@ -1,4 +1,4 @@
-﻿"""Canonical metadata registry for the simulation Data Explorer.
+"""Canonical metadata registry for the simulation Data Explorer.
 
 The explorer deliberately refuses arbitrary paths. Every queryable series is
 declared here with a stable identifier, source snapshot, unit, accounting kind
@@ -12,9 +12,9 @@ from dataclasses import dataclass, asdict
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 
+from src.i18n import ByCountry
 from src.soft_layer.catalog import create_initial_political_state
 
-_ROSTER = create_initial_political_state()
 
 
 @dataclass(frozen=True)
@@ -66,6 +66,7 @@ def _spec(
 
 def build_catalog() -> List[SeriesSpec]:
     specs: List[SeriesSpec] = []
+    roster = create_initial_political_state()  # Parties and people of the active country
 
     def add(*args: Any, **kwargs: Any) -> None:
         specs.append(_spec(*args, **kwargs))
@@ -344,7 +345,7 @@ def build_catalog() -> List[SeriesSpec]:
     add("politics.month_tick", "Political month", *politics, "Month", "count", "stock", ("month_tick",), source="politics")
 
     bloc_fields = [("support", "Bloc support", "Score", "score", "stock"), ("lobbying_bonus", "Lobbying bonus", "Score", "score", "stock"), ("seats", "Seats", "Seats", "count", "stock")]
-    bloc_names = {key: party.short_name for key, party in _ROSTER.blocs.items()}
+    bloc_names = {key: party.short_name for key, party in roster.blocs.items()}
     for bloc_id, name in bloc_names.items():
         for field, label, unit, unit_kind, value_kind in bloc_fields:
             specs.append(_spec(
@@ -362,7 +363,7 @@ def build_catalog() -> List[SeriesSpec]:
             ))
 
     stakeholder_fields = [("trust_score", "Trust", "Score", "score", "stock"), ("ideological_satisfaction", "Satisfaction", "Score", "score", "stock")]
-    for stakeholder_id in _ROSTER.stakeholders:
+    for stakeholder_id in roster.stakeholders:
         for field, label, unit, unit_kind, value_kind in stakeholder_fields:
             specs.append(_spec(
                 f"politics.stakeholders.{stakeholder_id}.{field}",
@@ -381,10 +382,15 @@ def build_catalog() -> List[SeriesSpec]:
     return specs
 
 
-CATALOG: Dict[str, SeriesSpec] = {spec.series_id: spec for spec in build_catalog()}
+def _index() -> Dict[str, SeriesSpec]:
+    return {spec.series_id: spec for spec in build_catalog()}
+
+
+CATALOG = ByCountry(_index(), _index)
 
 
 def catalog_payload() -> Dict[str, Any]:
+    roster = create_initial_political_state()
     selectors = {
         "cohorts": [{"id": str(i), "label": label} for i, label in [
             (1, "Children (0-17)"), (2, "Youth / precariat"), (3, "Prime working"),
@@ -395,9 +401,9 @@ def catalog_payload() -> Dict[str, Any]:
             (4, "Tech & pharma"), (5, "Real estate & construction"), (6, "Tourism & retail"),
             (7, "Public sector"),
         ]],
-        "blocs": [{"id": key, "label": party.short_name} for key, party in _ROSTER.blocs.items()],
+        "blocs": [{"id": key, "label": party.short_name} for key, party in roster.blocs.items()],
         "stakeholders": [{"id": key, "label": actor.name + " · " + actor.role}
-                         for key, actor in _ROSTER.stakeholders.items()],
+                         for key, actor in roster.stakeholders.items()],
     }
     return {
         "series": [asdict(spec) for spec in CATALOG.values()],

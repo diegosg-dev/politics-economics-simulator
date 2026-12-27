@@ -13,6 +13,7 @@ import uuid
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from src.i18n import tr
 from src.dmaster import narrator
 from src.dmaster.llm_client import CLIENT, AIError
 from src.dmaster.settings import PROVIDERS, load_settings, merge_settings, save_settings
@@ -71,7 +72,7 @@ class DraftBook:
     def get(self, key: str, desk) -> Dict[str, Any]:
         entry = self.entries.get(key)
         if entry is None or entry["desk"] is not desk or entry["month"] != desk.month:
-            raise HTTPException(409, "This draft is out of date. Write it again.")
+            raise HTTPException(409, tr("This draft is out of date. Write it again."))
         return entry
 
 
@@ -96,7 +97,7 @@ def build_router(session: Callable[[], Any], lock) -> APIRouter:
             raise HTTPException(422, str(exc)) from exc
         with lock:
             if here is not desk() or here.month != macro.month_tick:
-                raise HTTPException(409, "The month changed while the office was drafting. Try again.")
+                raise HTTPException(409, tr("The month changed while the office was drafting. Try again."))
             draft = here.fit(draft)
             return {"draft_id": book.add(here, draft), "draft": here.draft_payload(draft), "ai": CLIENT.status()}
 
@@ -122,13 +123,13 @@ def build_router(session: Callable[[], Any], lock) -> APIRouter:
             entry = book.get(req.draft_id, here)
             forecast = entry["forecasts"].get(req.route)
             if forecast is None:
-                raise HTTPException(409, "Look ahead first.")
+                raise HTTPException(409, tr("Look ahead first."))
             draft, macro, politics = entry["draft"], here.macro.clone(), here.politics
         if not CLIENT.is_live:
-            raise HTTPException(409, "Connect an AI model to get written scenes.")
+            raise HTTPException(409, tr("Connect an AI model to get written scenes."))
         written = narrator.imagine(draft, forecast, macro, politics)
         if not written:
-            raise HTTPException(502, CLIENT.last_error or "The model did not answer.")
+            raise HTTPException(502, CLIENT.last_error or tr("The model did not answer."))
         return {"scenes": written, "live": True}
 
     @router.post("/desk/decide")
@@ -149,7 +150,7 @@ def build_router(session: Callable[[], Any], lock) -> APIRouter:
         with lock:
             here = desk()
             if here.active is None or here.active.key != req.key or req.option >= len(DILEMMAS[req.key].options):
-                raise HTTPException(409, "That situation has already been settled.")
+                raise HTTPException(409, tr("That situation has already been settled."))
             draft = here.option_draft(DILEMMAS[req.key].options[req.option])
             try:
                 forecast = here.envision(draft)
@@ -229,7 +230,7 @@ def build_router(session: Callable[[], Any], lock) -> APIRouter:
             try:
                 save_settings(chosen)
             except OSError as exc:
-                raise HTTPException(500, "The settings could not be saved on this computer.") from exc
+                raise HTTPException(500, tr("The settings could not be saved on this computer.")) from exc
             CLIENT.configure(load_settings())
         return {"status": CLIENT.status(), "seconds": seconds}
 

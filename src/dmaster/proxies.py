@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional
 from pydantic import BaseModel, Field
 
+from src.i18n import language_note, tr
 from src.dmaster.llm_client import CLIENT
 from src.hard_layer.state import MacroState
 from src.soft_layer.state import Correspondence, NewsStory, PoliticalState, StakeholderState
@@ -68,8 +69,8 @@ class BatchProxyEngines:
                     StakeholderInboxItem(
                         stakeholder_id="brussels",
                         kind="WARNING",
-                        subject="Fiscal consolidation trajectory and Stability Pact compliance",
-                        body=f"Deficit is tracking at {100.0 * macro.annualized_deficit_to_gdp:.1f}% with bond spreads at {f.sovereign_spread_bps:.0f} bps. The Commission requests an updated medium-term fiscal adjustment plan before the next European semester deadline.",
+                        subject=tr("Fiscal consolidation trajectory and Stability Pact compliance"),
+                        body=tr("Deficit is tracking at {annualized_deficit_to_gdp:.1f}% with bond spreads at {sovereign_spread_bps:.0f} bps. The Commission requests an updated medium-term fiscal adjustment plan before the next European semester deadline.", annualized_deficit_to_gdp=100.0 * macro.annualized_deficit_to_gdp, sovereign_spread_bps=f.sovereign_spread_bps),
                     )
                 )
 
@@ -79,8 +80,8 @@ class BatchProxyEngines:
                     StakeholderInboxItem(
                         stakeholder_id="housing_movement",
                         kind="EARLY_ANXIETY",
-                        subject="Rental cost pressure on young households",
-                        body=f"Market rents have risen to index {macro.market_rent_index:.1f} while youth purchasing power lags. Tenant assemblies are preparing mobilization calendars unless supply or protection measures advance.",
+                        subject=tr("Rental cost pressure on young households"),
+                        body=tr("Market rents have risen to index {market_rent_index:.1f} while youth purchasing power lags. Tenant assemblies are preparing mobilization calendars unless supply or protection measures advance.", market_rent_index=macro.market_rent_index),
                     )
                 )
 
@@ -90,8 +91,8 @@ class BatchProxyEngines:
                     StakeholderInboxItem(
                         stakeholder_id="industrial_unions",
                         kind="INQUIRY",
-                        subject="Purchasing power and industrial peace in manufacturing",
-                        body=f"Headline CPI stands at {100.0 * macro.headline_cpi_annual:.1f}%. Real wage erosion is heightening rank-and-file friction. We request an executive round table on collective bargaining guarantees.",
+                        subject=tr("Purchasing power and industrial peace in manufacturing"),
+                        body=tr("Headline CPI stands at {headline_cpi_annual:.1f}%. Real wage erosion is heightening rank-and-file friction. We request an executive round table on collective bargaining guarantees.", headline_cpi_annual=100.0 * macro.headline_cpi_annual),
                     )
                 )
 
@@ -102,24 +103,24 @@ class BatchProxyEngines:
             bill = next((b for b in politics.bills if b.status == "IN_PARLIAMENT"), None)
             pledge = next((m for m in actor.memory if m.kind == "PROMISE" and not m.resolved), None)
             if pledge:
-                subject = f"{party.short_name} wants a date for the consultation"
-                body = f"We have until month {pledge.due_month}. This is what we agreed to in Madrid. {pledge.text}"
+                subject = tr("{short_name} wants a date for the consultation", short_name=party.short_name)
+                body = tr("We have until month {due_month}. This is what we agreed to in Madrid. {value}", due_month=pledge.due_month, value=pledge.text)
             elif bill and party.bloc_id in bill.territorial_pacts:
-                subject = f"{party.short_name} reports back on {bill.title}"
-                body = f"Thank you for hearing us out. I’ll report to the group before the vote in month {bill.vote_month}. Our agreement covers this bill alone."
+                subject = tr("{short_name} reports back on {title}", short_name=party.short_name, title=bill.title)
+                body = tr("Thank you for hearing us out. I’ll report to the group before the vote in month {vote_month}. Our agreement covers this bill alone.", vote_month=bill.vote_month)
             elif bill:
-                subject = f"{party.short_name} sets terms for {bill.title}"
-                body = f"Our {party.seats} deputies meet before the vote in month {bill.vote_month}. {party.demand}. That gives me a case to take back to the group."
+                subject = tr("{short_name} sets terms for {title}", short_name=party.short_name, title=bill.title)
+                body = tr("Our {seats} deputies meet before the vote in month {vote_month}. {demand}. That gives me a case to take back to the group.", seats=party.seats, vote_month=bill.vote_month, demand=party.demand)
             else:
                 subject = f"{party.territory} · {actor.red_lines[0]}"
-                body = f"Before you bring the next proposal to Congress, please meet our delegation. {party.demand}. We want to see that in writing."
+                body = tr("Before you bring the next proposal to Congress, please meet our delegation. {demand}. We want to see that in writing.", demand=party.demand)
             items.insert(0, StakeholderInboxItem(
                 stakeholder_id=actor.stakeholder_id, kind="PARTNERSHIP_PITCH", subject=subject, body=body,
             ))
 
             return WorldPulseOutput(
                 inbox_items=items[:3],
-                summary_memo=f"Month {macro.month_tick}: Stakeholder correspondence prioritized based on market and cost-of-living indicators.",
+                summary_memo=tr("Month {month_tick}: Stakeholder correspondence prioritized based on market and cost-of-living indicators.", month_tick=macro.month_tick),
             )
 
         prompt = f"""
@@ -139,7 +140,7 @@ class BatchProxyEngines:
         return CLIENT.generate_structured(
             prompt=prompt,
             response_model=WorldPulseOutput,
-            system_instruction="You are Proxy_World_Pulse. Output authentic in-character letters for the Prime Minister's inbox.",
+            system_instruction="You are Proxy_World_Pulse. Output authentic in-character letters for the Prime Minister's inbox. " + language_note(),
             fallback_fn=deterministic_fallback,
         )
 
@@ -158,43 +159,43 @@ class BatchProxyEngines:
             stories = [
                 MediaStoryItem(
                     outlet="The Financial & Market Daily",
-                    headline=f"Bonos yield {spread:.0f} bp over Bunds as markets assess fiscal deficit of {deficit:.1f}%",
-                    body=f"Institutional credibility index is at {100.0 * macro.expectations.institutional_credibility:.0f}%. Analysts watch the Treasury cash reserve buffer and upcoming debt rollover auctions.",
+                    headline=tr("Bonos yield {spread:.0f} bp over Bunds as markets assess fiscal deficit of {deficit:.1f}%", spread=spread, deficit=deficit),
+                    body=tr("Institutional credibility index is at {institutional_credibility:.0f}%. Analysts watch the Treasury cash reserve buffer and upcoming debt rollover auctions.", institutional_credibility=100.0 * macro.expectations.institutional_credibility),
                     sentiment="WARNING" if spread > 160 else "NEUTRAL",
                 ),
                 MediaStoryItem(
                     outlet="The Establishment Center-Left Daily",
-                    headline=f"Government balances public services amidst {cpi:.1f}% inflation pressures",
-                    body=f"Healthcare allocation stands at €{macro.fiscal.spend_healthcare_bn:.2f}bn. Regional execution multiplier is calibrated at {100.0 * macro.fiscal.regional_execution_multiplier:.0f}%.",
+                    headline=tr("Government balances public services amidst {cpi:.1f}% inflation pressures", cpi=cpi),
+                    body=tr("Healthcare allocation stands at €{spend_healthcare_bn:.2f}bn. Regional execution multiplier is calibrated at {regional_execution_multiplier:.0f}%.", spend_healthcare_bn=macro.fiscal.spend_healthcare_bn, regional_execution_multiplier=100.0 * macro.fiscal.regional_execution_multiplier),
                     sentiment="NEUTRAL",
                 ),
                 MediaStoryItem(
                     outlet="The Conservative & Business Daily",
-                    headline=f"Business confidence records {macro.expectations.business_confidence_index:.1f} points under current corporate tax regime",
-                    body=f"Real annualized GDP growth stands at {gdp_growth:.1f}%. Industry associations call for labor flexibility and energy cost relief.",
+                    headline=tr("Business confidence records {business_confidence_index:.1f} points under current corporate tax regime", business_confidence_index=macro.expectations.business_confidence_index),
+                    body=tr("Real annualized GDP growth stands at {gdp_growth:.1f}%. Industry associations call for labor flexibility and energy cost relief.", gdp_growth=gdp_growth),
                     sentiment="POSITIVE" if macro.expectations.business_confidence_index >= 52.0 else "WARNING",
                 ),
                 MediaStoryItem(
                     outlet="The Populist Broadcast & Social Feed",
-                    headline=f"Voters face {cpi:.1f}% cost-of-living and {unemp:.1f}% joblessness on the streets",
-                    body=f"Youth unemployment touches {100.0 * macro.youth_unemployment_rate:.1f}%. Rent pressure mounts as tenancy associations demand government intervention.",
+                    headline=tr("Voters face {cpi:.1f}% cost-of-living and {unemp:.1f}% joblessness on the streets", cpi=cpi, unemp=unemp),
+                    body=tr("Youth unemployment touches {youth_unemployment_rate:.1f}%. Rent pressure mounts as tenancy associations demand government intervention.", youth_unemployment_rate=100.0 * macro.youth_unemployment_rate),
                     sentiment="WARNING" if cpi > 3.8 or unemp > 13.0 else "NEUTRAL",
                 ),
             ]
 
             alerts = [
-                f"FLASH — Real GDP Growth: {gdp_growth:.1f}%, CPI: {cpi:.1f}%, Deficit: {deficit:.1f}%, Spread: {spread:.0f} bps.",
-                f"PARLIAMENT — Government Cohesion: {politics.government_cohesion:.0f}/100, Political Capital: {politics.political_capital:.0f}/100.",
+                tr("FLASH — Real GDP Growth: {gdp_growth:.1f}%, CPI: {cpi:.1f}%, Deficit: {deficit:.1f}%, Spread: {spread:.0f} bps.", gdp_growth=gdp_growth, cpi=cpi, deficit=deficit, spread=spread),
+                tr("PARLIAMENT — Government Cohesion: {government_cohesion:.0f}/100, Political Capital: {political_capital:.0f}/100.", government_cohesion=politics.government_cohesion, political_capital=politics.political_capital),
             ]
             if spread > 200:
-                alerts.append(f"MARKET RISK — Sovereign bond spread elevated at {spread:.0f} bps.")
+                alerts.append(tr("MARKET RISK — Sovereign bond spread elevated at {spread:.0f} bps.", spread=spread))
             if cpi > 4.0:
-                alerts.append(f"INFLATION RISK — Annualized CPI accelerating at {cpi:.1f}%.")
+                alerts.append(tr("INFLATION RISK — Annualized CPI accelerating at {cpi:.1f}%.", cpi=cpi))
 
             return RoutinePolityOutput(
                 news_stories=stories,
                 briefing_alerts=alerts,
-                minor_ministerial_regulation="Decree on simplified administrative certification for energy efficiency audits.",
+                minor_ministerial_regulation=tr("Decree on simplified administrative certification for energy efficiency audits."),
             )
 
         prompt = f"""
@@ -209,7 +210,7 @@ class BatchProxyEngines:
         return CLIENT.generate_structured(
             prompt=prompt,
             response_model=RoutinePolityOutput,
-            system_instruction="You are Proxy_Routine_Polity. Generate 4 sharp, distinct ideological news stories and the Chief of Staff briefing.",
+            system_instruction="You are Proxy_Routine_Polity. Generate 4 sharp, distinct ideological news stories and the Chief of Staff briefing. " + language_note(),
             fallback_fn=deterministic_fallback,
         )
 
@@ -228,7 +229,7 @@ class BatchProxyEngines:
                 expected_inflation_nudge=inf_nudge,
                 expected_deficit_nudge=def_nudge,
                 approval_shift_points=0.0,
-                public_mood_summary="Public expectations anchored to recent inflation trajectory and employment stability.",
+                public_mood_summary=tr("Public expectations anchored to recent inflation trajectory and employment stability."),
             )
 
         prompt = f"""

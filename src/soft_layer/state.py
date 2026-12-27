@@ -111,6 +111,10 @@ class BillState:
     replaces: List[str] = field(default_factory=list)          # Policy prefixes this measure ends
     replaced_schedules: List[Any] = field(default_factory=list)
     needs_ratification: bool = False
+    needs_censure_vote: bool = False           # Adopted without a vote: the opposition may bring the government down
+    censure_votes: Optional[int] = None        # Deputies who voted to bring it down
+    survived_censure: bool = False             # News for the desk
+    referendum_yes: Optional[float] = None     # Share of yes votes, in percent
 
 
 @dataclass
@@ -141,6 +145,24 @@ class ElectionResult:
     government_coalition_seats: int
     outcome: str
     partner_seats: int = 0
+    second_round: Dict[str, float] = field(default_factory=dict)  # Presidential elections only
+
+
+@dataclass
+class Presidency:
+    """What the player holds when they are the President and not the Prime Minister."""
+
+    prime_minister: str = ""                       # A stakeholder, or nobody
+    usual_role: str = ""                           # What that person did before
+    appointed_month: int = 0
+    vacant_since: Optional[int] = 0
+    governments: int = 0
+    cohabitation: bool = False                     # The opposition holds the Assembly and governs
+    last_assembly_election: int = 0
+    assembly_election_month: Optional[int] = None  # Set while the Assembly is dissolved
+    last_referendum: Optional[int] = None
+    news: List[str] = field(default_factory=list)  # For the desk to announce
+    enacted: set = field(default_factory=set)      # What an opposition government has already done
 
 
 @dataclass
@@ -156,6 +178,7 @@ class PoliticalState:
     laws_enacted: int = 0
     laws_rejected: int = 0
     censure_risk: float = 0.0
+    force_budget: bool = False                 # France: adopt the December budget without a vote if it would fail
     stakeholders: Dict[str, StakeholderState] = field(default_factory=dict)
     blocs: Dict[str, ParliamentaryBloc] = field(default_factory=dict)
     bills: List[BillState] = field(default_factory=list)
@@ -166,3 +189,5 @@ class PoliticalState:
     election: Optional[ElectionResult] = None
     monthly_priority: Optional[str] = None
     legacy: Dict[str, float] = field(default_factory=dict)
+    presidency: Optional[Presidency] = None        # Set when the player is the President
+    president_impatience: int = 0                  # Months the President has wanted to dissolve the Assembly

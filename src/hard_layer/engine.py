@@ -105,6 +105,20 @@ VAT_PASS_THROUGH = 0.75  # Share of a VAT change that reaches shop prices
 # Percent change in imports for a one percent change in domestic demand.
 IMPORT_DEMAND_ELASTICITY = 2.0
 # Sectors where payroll costs leave little room to absorb a higher wage floor.
+
+
+def _extra_pay_factor(calendar_month: int, extra_months: tuple) -> float:
+    """Pensions and public pay in this month relative to an average month.
+
+    Spain pays fourteen times a year, with two extra payments in fixed months.
+    A country without extra payments pays the same amount every month.
+    """
+    if not extra_months:
+        return 1.0
+    payments = 12.0 + len(extra_months)
+    return (24.0 if calendar_month in extra_months else 12.0) / payments
+
+
 LOW_MARGIN_SECTORS = (
     SectorId.AGRICULTURE_FOOD,
     SectorId.REAL_ESTATE_CONSTR,
@@ -140,7 +154,7 @@ class HardLayerEngine:
         self._income_sigma_scale: Optional[float] = None
         self._income_gini_scale: float = 1.0
         self._deficit_window: List[float] = [0.0] * 12
-        self._nominal_gdp_window: List[float] = [120.0] * 12
+        self._nominal_gdp_window: List[float] = [self.state.base.monthly_gdp] * 12
         self._calibrate_initial_equilibrium()
         self.budget = AutomaticBudgetEngine(self.state)
         # Rolling 12-month cash deficit and nominal GDP. Using the raw monthly
@@ -165,6 +179,7 @@ class HardLayerEngine:
         """
         s = self.state
         f = s.fiscal
+        b = s.base
 
         # Sync sectoral VAT rates with FiscalState disaggregated VAT levers at t=0
         self._sync_sectoral_vat_rates(is_init=True)
@@ -192,7 +207,7 @@ class HardLayerEngine:
             total_pot += sec.potential_output
 
         # Normalize sectoral TFP so initial total monthly GDP = 120.0 EUR Bn (1,440 Bn Annual, Sec 3.7.8)
-        scale_factor = 120.0 / max(1e-6, total_pot)
+        scale_factor = b.monthly_gdp / max(1e-6, total_pot)
         for idx, sec in s.sectors.items():
             sec.tfp_a *= scale_factor
             sec.tfp_a_lag1 = sec.tfp_a
@@ -226,10 +241,10 @@ class HardLayerEngine:
         s.total_inventory_stock_real_bn = float(sum(sec.inventory_stock_real for sec in s.sectors.values()))
         s.total_order_backlog_real_bn = 0.0
 
-        s.monthly_gdp_bn = 120.0
-        s.monthly_nominal_gdp_bn = 120.0
-        s.annualized_gdp_bn = 1440.0
-        s.nominal_gdp_bn = 1440.0
+        s.monthly_gdp_bn = b.monthly_gdp
+        s.monthly_nominal_gdp_bn = b.monthly_gdp
+        s.annualized_gdp_bn = 12.0 * b.monthly_gdp
+        s.nominal_gdp_bn = 12.0 * b.monthly_gdp
         s.gdp_price_deflator = 1.0
 
         # Active labor force is derived from the cohort populations and LFPRs,
@@ -265,7 +280,7 @@ class HardLayerEngine:
         s.effective_search_pool_millions = float(
             s.short_term_unemployed_millions + s.retraining_efficiency_zeta * s.long_term_unemployed_millions
         )
-        s.nairu_unemployment_rate = 0.115
+        s.nairu_unemployment_rate = s.baseline_nairu
         s.unemployment_rate = float(s.unemployed_millions / s.active_labor_force_millions)
         # Matching efficiency must at least refill ordinary contract churn at
         # tick 0. Below that, employment decays even with no change in demand.
@@ -347,7 +362,7 @@ class HardLayerEngine:
                 for i in range(1, 8)
             )
         )
-        supply_scale = 120.0 / max(1e-6, demand_gdp)
+        supply_scale = b.monthly_gdp / max(1e-6, demand_gdp)
         for idx in range(1, 8):
             sec = s.sectors[SectorId(idx)]
             target_gross = float(self.baseline_leontief_demand[idx - 1] * supply_scale)
@@ -381,10 +396,10 @@ class HardLayerEngine:
             self.baseline_potential_output[idx - 1] = sec.potential_output
 
         self.baseline_tfp_sec3 = s.sectors[SectorId.HEAVY_INDUSTRY_AUTO].tfp_a
-        s.monthly_gdp_bn = 120.0
-        s.annualized_gdp_bn = 1440.0
-        s.monthly_nominal_gdp_bn = 120.0
-        s.nominal_gdp_bn = 1440.0
+        s.monthly_gdp_bn = b.monthly_gdp
+        s.annualized_gdp_bn = 12.0 * b.monthly_gdp
+        s.monthly_nominal_gdp_bn = b.monthly_gdp
+        s.nominal_gdp_bn = 12.0 * b.monthly_gdp
         s.total_inventory_stock_real_bn = float(
             sum(sec.inventory_stock_real for sec in s.sectors.values())
         )
@@ -640,7 +655,7 @@ class HardLayerEngine:
         regional = f.spend_regional_transfers_bn * eta
         return {
             1: f.spend_energy_subsidies_bn + 0.05 * regional,
-            2: 0.2 + 0.05 * regional,
+            2: 0.2 * self.state.base.money + 0.05 * regional,
             3: 0.35 * f.spend_infrastructure_bn,
             4: f.spend_rd_subsidies_bn + 0.05 * regional,
             5: 0.65 * f.spend_infrastructure_bn * eta + 0.10 * regional,
@@ -668,13 +683,14 @@ class HardLayerEngine:
     def _update_baseline_trade_flows(self) -> None:
         """Initialize the sectoral export/import stocks used by the trade block."""
         s = self.state
+        m = s.base.money
         baseline_net = {
-            SectorId.ENERGY_UTILITIES: -2.2 * (1.0 - 0.55 * s.green_energy_share),
-            SectorId.AGRICULTURE_FOOD: 3.4 - 2.2,
-            SectorId.HEAVY_INDUSTRY_AUTO: 2.5,
-            SectorId.TECH_PHARMA_SERVICES: 4.8 - 3.6,
+            SectorId.ENERGY_UTILITIES: -s.sectors[SectorId.ENERGY_UTILITIES].baseline_imports_real * (1.0 - 0.55 * s.green_energy_share),
+            SectorId.AGRICULTURE_FOOD: 3.4 * m - 2.2 * m,
+            SectorId.HEAVY_INDUSTRY_AUTO: 2.5 * m,
+            SectorId.TECH_PHARMA_SERVICES: 4.8 * m - 3.6 * m,
             SectorId.REAL_ESTATE_CONSTR: 0.0,
-            SectorId.TOURISM_HOSPITALITY: 4.2,
+            SectorId.TOURISM_HOSPITALITY: 4.2 * m,
             SectorId.PUBLIC_SECTOR: 0.0,
         }
         for j, sec in s.sectors.items():
@@ -871,7 +887,7 @@ class HardLayerEngine:
         # 4. Supranational Central Bank (ECB) Inertial Taylor Rule (Exact Eq. in Section 3.1)
         exo.ecb_rate_lag1 = exo.ecb_rate
         dom_pi = s.headline_cpi_annual
-        dom_gap = (s.monthly_gdp_bn - 120.0) / 120.0
+        dom_gap = (s.monthly_gdp_bn - s.base.monthly_gdp) / s.base.monthly_gdp
         ez_gap_rel = (exo.ez_gdp - exo.ez_gdp_bar) / max(1e-6, exo.ez_gdp_bar)
 
         pi_eff = (1.0 - exo.ecb_omega_dom) * exo.ez_inflation_annual + exo.ecb_omega_dom * dom_pi
@@ -911,14 +927,14 @@ class HardLayerEngine:
         f = s.fiscal
 
         # 1. Administrative State Capacity \Xi_t driven by Sector 7 Public Admin spending (baseline 3.3 Bn/m)
-        admin_ratio = f.spend_public_admin_bn / 3.3
-        target_xi = 0.78 * (admin_ratio ** 0.35) + clamped_offsets[TargetVariable.STATE_CAPACITY_XI]
+        admin_ratio = f.spend_public_admin_bn / s.base.admin_bn
+        target_xi = s.base.state_capacity * (admin_ratio ** 0.35) + clamped_offsets[TargetVariable.STATE_CAPACITY_XI]
         f.state_capacity_xi = float(
             np.clip(0.85 * f.state_capacity_xi + 0.15 * target_xi, 0.35, 0.98)
         )
 
         # 2. Regional Execution Multiplier \eta_{reg,t} \in [0.65, 1.15] driven by regional transfers (baseline 6.6 Bn/m)
-        reg_ratio = f.spend_regional_transfers_bn / 6.6
+        reg_ratio = f.spend_regional_transfers_bn / s.base.regional_bn
         target_eta = (
             0.95 * (reg_ratio ** 0.30)
             + clamped_offsets[TargetVariable.REGIONAL_EXECUTION_MULTIPLIER]
@@ -947,7 +963,7 @@ class HardLayerEngine:
 
         # Congestion-Adjusted Infrastructure Multiplier ((K_{t-1}^{grid_rail}/K_0) / (Y_{t-1}^{real}/Y_0))^{\gamma_{pub}}
         grid_ratio = k_grid_lag1 / max(1.0, s.baseline_infra_grid_rail_bn)
-        gdp_ratio = s.monthly_gdp_bn / 120.0
+        gdp_ratio = s.monthly_gdp_bn / s.base.monthly_gdp
         s.infrastructure_tfp_multiplier = float(
             np.clip((grid_ratio / max(0.25, gdp_ratio)) ** s.infra_congestion_elasticity_gamma, 0.80, 1.25)
         )
@@ -994,7 +1010,7 @@ class HardLayerEngine:
         h_target = (h_basic_lag1 ** 0.55) * (fp_ratio ** 0.45)
 
         # Brain drain penalty \xi_{drain} * (M_t^{out} / (N_{2,t} + N_{4,t})) relative to baseline equilibrium flow
-        net_brain_drain_excess_m = max(0.0, (s.brain_drain_monthly_thousands - 2.5)) / 1000.0
+        net_brain_drain_excess_m = max(0.0, (s.brain_drain_monthly_thousands - s.base.brain_drain_thousands)) / 1000.0
         xi_drain = 0.35
         drain_penalty = xi_drain * (net_brain_drain_excess_m / max(1.0, c2.population_millions + c4.population_millions))
 
@@ -1019,8 +1035,8 @@ class HardLayerEngine:
             sec.human_capital_h = float(np.clip(sec.human_capital_h * h_ratio_step, 0.70, 1.95))
 
         # 6. Upgrade Total Factor Productivity A_{j,t} & Congestion-Adjusted Effective TFP A_{j,t}^{eff} (Sec 3.7.4.A)
-        rd_impulse = 0.0010 * ((matured_rd - 1.45) / 1.45)
-        infra_impulse = 0.0003 * ((f.spend_infrastructure_bn - 2.5) / 2.5)
+        rd_impulse = 0.0010 * ((matured_rd - s.base.research_bn) / s.base.research_bn)
+        infra_impulse = 0.0003 * ((f.spend_infrastructure_bn - s.base.infrastructure_bn) / s.base.infrastructure_bn)
         for j, sec in s.sectors.items():
             sec.tfp_a_lag1 = sec.tfp_a
             sec.effective_tfp_a_lag1 = sec.effective_tfp_a
@@ -1041,7 +1057,7 @@ class HardLayerEngine:
             sec.delta_ln_a = float(0.80 * sec.delta_ln_a + 0.20 * raw_dln_a)
 
         # 7. Green Renewable Share \theta_{renew,t} \in [0.42, 0.92] & Time-Varying Leontief Matrix \mathbf{A}_{IO,t}
-        green_delta = 0.0008 * ((matured_green - 1.075) / 1.075)
+        green_delta = 0.0008 * ((matured_green - s.base.green_capex_bn) / s.base.green_capex_bn)
         s.green_energy_share = float(np.clip(s.green_energy_share + green_delta, 0.25, 0.92))
         self._update_time_varying_leontief_matrix(is_init=False)
 
@@ -1071,8 +1087,9 @@ class HardLayerEngine:
         # Labor Tax Wedge \tau_L = \tau_{IRPF} + \tau_{SS}
         avg_irpf = s.cohorts[CohortId.PRIME_WORKING].irpf_effective_rate
         s.labor_tax_wedge = float(avg_irpf + f.payroll_tax_rate_ss)
-        smi_pressure = (f.minimum_wage_smi_k - 1.134) / 1.134
-        firing_pressure = ((f.firing_cost_indef_months - 20.0) / 20.0) * (1.15 - f.state_capacity_xi)
+        b = s.base
+        smi_pressure = (f.minimum_wage_smi_k - b.minimum_wage_k) / b.minimum_wage_k
+        firing_pressure = ((f.firing_cost_indef_months - b.firing_cost) / b.firing_cost) * (1.15 - f.state_capacity_xi)
 
         # 1. Skill-Biased Labor Shares & Sectoral Target Labor Demand / Vacancies / Layoffs
         # Hiring subsidies and minimum-wage rises move the *level* of employment.
@@ -1090,7 +1107,7 @@ class HardLayerEngine:
         total_vacancies = 0.0
         total_layoffs = 0.0
         eta_fire_temp = 0.22
-        eta_fire_indef = 0.035 / max(0.25, 1.0 + (f.firing_cost_indef_months - 20.0) / 20.0)
+        eta_fire_indef = 0.035 / max(0.25, 1.0 + (f.firing_cost_indef_months - b.firing_cost) / b.firing_cost)
         erte_active = bool(f.erte_decree_active or f.erte_Controls_active)
 
         for j, sec in s.sectors.items():
@@ -1108,8 +1125,10 @@ class HardLayerEngine:
                     + f.spend_higher_ed_fp_bn
                     + f.spend_public_admin_bn
                 )
-                pub_ratio = pub_spend_total / (8.1 + 3.7 + 1.8 + 3.3)
-                sec.target_labor_demand = float(3.05 * (pub_ratio ** 0.35) + 0.68 * (pub_ratio ** 0.50))
+                pub_ratio = pub_spend_total / b.public_payroll_bn
+                sec.target_labor_demand = float(
+                    b.public_permanent * (pub_ratio ** 0.35) + b.public_temporary * (pub_ratio ** 0.50)
+                )
                 # Public hiring is an exogenous appropriations decision, not a
                 # Beveridge match. The stock change is applied once below and its
                 # hire/layoff flows are recorded for labor-market accounting.
@@ -1137,7 +1156,7 @@ class HardLayerEngine:
             desired_formal = sec.formal_labor * (
                 1.0 + 0.055 * sec.output_gap + youth_sub_boost - 0.04 * ulc_drag - smi_drag
             )
-            sec.target_labor_demand = float(np.clip(desired_formal, 0.20, 8.50))
+            sec.target_labor_demand = float(np.clip(desired_formal, 0.20 * b.people, 8.50 * b.people))
 
             # Automatic recall from ERTE pool when target labor demand recovers (Sec 3.7.3.B)
             erte_unwind_layoffs = 0.0
@@ -1203,12 +1222,12 @@ class HardLayerEngine:
             np.clip(0.35 + 0.20 * math.log(fp_spend_ratio), 0.20, 0.70)
         )
 
-        u_st_prev = max(0.05, s.short_term_unemployed_millions)
-        u_lt_prev = max(0.05, s.long_term_unemployed_millions)
+        u_st_prev = max(0.05 * b.people, s.short_term_unemployed_millions)
+        u_lt_prev = max(0.05 * b.people, s.long_term_unemployed_millions)
         u_total_prev = u_st_prev + u_lt_prev
         u_eff_prev = float(max(0.05, u_st_prev + s.retraining_efficiency_zeta * u_lt_prev))
         s.effective_search_pool_millions = u_eff_prev
-        s.total_vacancies_millions = float(max(0.02, total_vacancies))
+        s.total_vacancies_millions = float(max(0.02 * b.people, total_vacancies))
         s.labor_market_tightness = float(s.total_vacancies_millions / max(0.1, u_total_prev))
 
         # Beveridge Matching Function: M_{match,t} = min(0.65 * U_{t-1}, \mu_{match} (U_{t-1}^{eff})^{0.5} V_t^{0.5})
@@ -1237,8 +1256,8 @@ class HardLayerEngine:
             np.clip(
                 s.baseline_nairu
                 + 0.45 * ((u_lt_new / max(1.0, s.active_labor_force_millions)) - s.baseline_long_term_unemp_share),
-                0.06,
-                0.24,
+                s.base.nairu_floor,
+                s.base.nairu_ceiling,
             )
         )
 
@@ -1257,9 +1276,13 @@ class HardLayerEngine:
                     + f.spend_higher_ed_fp_bn
                     + f.spend_public_admin_bn
                 )
-                pub_ratio = pub_spend_total / (8.1 + 3.7 + 1.8 + 3.3)
-                sec.labor_indefinidos = float(np.clip(3.05 * (pub_ratio ** 0.35), 2.2, 3.8))
-                sec.labor_temporales = float(np.clip(0.68 * (pub_ratio ** 0.50), 0.3, 1.3))
+                pub_ratio = pub_spend_total / b.public_payroll_bn
+                sec.labor_indefinidos = float(np.clip(
+                    b.public_permanent * (pub_ratio ** 0.35), 2.2 * b.people, 3.8 * b.people
+                ))
+                sec.labor_temporales = float(np.clip(
+                    b.public_temporary * (pub_ratio ** 0.50), 0.3 * b.people, 1.3 * b.people
+                ))
                 monthly_exp_pi = s.expectations.expected_inflation_12m / 12.0
                 # Civil-service pay settlements track most of expected inflation.
                 public_settlement = 1.0 + 0.020 / 12.0 + 0.70 * (monthly_exp_pi - 0.020 / 12.0)
@@ -1296,10 +1319,10 @@ class HardLayerEngine:
             marginal_prod_proxy = sec.potential_output / max(1e-6, sec.total_labor)
             smi_vs_prod = max(0.0, (f.minimum_wage_smi_k / max(0.5, marginal_prod_proxy * 0.25)) - 1.0)
             shadow_pressure = (
-                0.18 * (s.labor_tax_wedge - 0.497)
+                0.18 * (s.labor_tax_wedge - b.labor_tax_wedge)
                 + 0.12 * max(0.0, smi_pressure)
                 + 0.08 * smi_vs_prod
-                - 0.22 * (f.state_capacity_xi - 0.78)
+                - 0.22 * (f.state_capacity_xi - b.state_capacity)
                 + clamped_offsets[TargetVariable.SHADOW_ECONOMY_PRESSURE]
             ) * low_margin_mult
 
@@ -1307,7 +1330,7 @@ class HardLayerEngine:
             # formal contract stocks are governed only by the flows above.
             shadow_growth = 0.08 * shadow_pressure - 0.03 * sec.output_gap
             sec.labor_shadow = float(
-                np.clip(sec.labor_shadow * (1.0 + shadow_growth), 0.005, 2.5)
+                np.clip(sec.labor_shadow * (1.0 + shadow_growth), 0.005 * b.people, 2.5 * b.people)
             )
 
             # Endogenous Wage Curve (Exact Eq. in Sec 3.7.3.C):
@@ -1340,7 +1363,7 @@ class HardLayerEngine:
                 max(f.minimum_wage_smi_k, sec.monthly_wage_temp * (1.0 + wage_drift_temp))
             )
             sec.monthly_wage_shadow = float(
-                max(0.75, sec.monthly_wage_shadow * (1.0 + 0.85 * monthly_wage_curve))
+                max(0.75 * b.money_per_person, sec.monthly_wage_shadow * (1.0 + 0.85 * monthly_wage_curve))
             )
 
             sec.avg_wage_w = self._compute_sector_composite_wage(sec)
@@ -1391,8 +1414,8 @@ class HardLayerEngine:
             np.clip(
                 s.baseline_nairu
                 + 0.45 * ((s.long_term_unemployed_millions / max(1.0, s.active_labor_force_millions)) - s.baseline_long_term_unemp_share),
-                0.06,
-                0.24,
+                s.base.nairu_floor,
+                s.base.nairu_ceiling,
             )
         )
 
@@ -1431,7 +1454,7 @@ class HardLayerEngine:
         s.energy_price_index_lag1 = s.energy_price_index
         oil_rel = (exo.oil_price - exo.oil_price_bar) / exo.oil_price_bar
         drought_hydro_penalty = exo.effective_drought_damage * 0.45
-        subsidy_relief = 0.12 * ((f.spend_energy_subsidies_bn - 0.4) / 0.4)
+        subsidy_relief = 0.12 * ((f.spend_energy_subsidies_bn - s.base.energy_support_bn) / s.base.energy_support_bn)
         energy_cost_pressure = (
             (1.0 - 0.65 * s.green_energy_share) * oil_rel
             + drought_hydro_penalty
@@ -1461,9 +1484,9 @@ class HardLayerEngine:
             sec.corporate_borrowing_rate = float(
                 max(0.01, exo.ecb_rate + chi * spread_decimal + sec.risk_premium + npl_spread_penalty)
             )
-            baseline_r_corp = 0.025 + 0.655 * 0.0065 + sec.risk_premium
+            baseline_r_corp = 0.025 + 0.655 * (s.base.spread_bps / 10000.0) + sec.risk_premium
             rate_drag = sec.corporate_borrowing_rate - baseline_r_corp
-            tax_drag = f.corporate_tax_rate - 0.23
+            tax_drag = f.corporate_tax_rate - s.base.corporate_tax
             conf_boost = 0.005 * (
                 (s.expectations.business_confidence_index - 54.0)
                 + clamped_offsets[TargetVariable.PRIVATE_CAPEX_CONFIDENCE]
@@ -1494,7 +1517,7 @@ class HardLayerEngine:
             # Exact Eq. 3.7.4.B: K_{j,t} = (1 - \delta_j - \delta_{bankrupt,j,t}) K_{j,t-1} + I_{j,t}^{real}
             bankrupt_drag = sec.bankruptcy_rate_monthly if j != SectorId.PUBLIC_SECTOR else 0.0
             sec.capital_k = float(
-                max(10.0, (1.0 - sec.depreciation_delta - bankrupt_drag) * sec.capital_k_lag1 + sec.investment_monthly)
+                max(10.0 * s.base.money, (1.0 - sec.depreciation_delta - bankrupt_drag) * sec.capital_k_lag1 + sec.investment_monthly)
             )
 
         # 3. Compute Sectoral Potential Output Y_{j,t}^{pot} & Potential Gross Output X_{j,t}^{pot}
@@ -1524,7 +1547,7 @@ class HardLayerEngine:
 
         sec3 = s.sectors[SectorId.HEAVY_INDUSTRY_AUTO]
         ulc_sec3 = (sec3.avg_wage_w / max(1e-6, sec3.effective_tfp_a)) / (
-            2.53 / max(1e-6, self.baseline_tfp_sec3)
+            2.53 * s.base.money_per_person / max(1e-6, self.baseline_tfp_sec3)
         )
         ez_price_rel = 1.0 + (exo.ez_inflation_annual - s.headline_cpi_annual)
         reulc_sec3 = ulc_sec3 / max(0.5, ez_price_rel)
@@ -1554,30 +1577,30 @@ class HardLayerEngine:
             if j == SectorId.ENERGY_UTILITIES:
                 exports = 0.0
                 imports = (
-                    2.2
+                    s.sectors[SectorId.ENERGY_UTILITIES].baseline_imports_real
                     * (1.0 - 0.55 * s.green_energy_share)
                     * max(0.4, exo.oil_price / exo.oil_price_bar)
                 )
             elif j == SectorId.HEAVY_INDUSTRY_AUTO:
                 exports = (
-                    9.5
+                    9.5 * s.base.money
                     * max(0.35, 1.0 + 1.6 * exo.ez_output_gap - 0.35 * (reulc_sec3 - 1.0))
                     + clamped_offsets[TargetVariable.SECTOR_3_EXPORT_COMPETITIVENESS]
                 )
-                imports = 7.0 * max(0.35, 1.0 + 0.8 * exo.ez_output_gap + 0.20 * reer_gap)
+                imports = 7.0 * s.base.money * max(0.35, 1.0 + 0.8 * exo.ez_output_gap + 0.20 * reer_gap)
             elif j == SectorId.TOURISM_HOSPITALITY:
                 seasonal_export = 0.08 if is_summer_season else -0.05
-                exports = 6.8 * max(
+                exports = 6.8 * s.base.money * max(
                     0.35,
                     1.0 + 1.6 * exo.ez_output_gap + seasonal_export - 0.20 * reer_gap,
                 )
-                imports = 2.6 * max(0.35, 1.0 + 0.8 * exo.ez_output_gap + 0.15 * reer_gap)
+                imports = 2.6 * s.base.money * max(0.35, 1.0 + 0.8 * exo.ez_output_gap + 0.15 * reer_gap)
             elif j == SectorId.AGRICULTURE_FOOD:
-                exports = 3.4 * max(0.35, 1.0 + 1.2 * exo.ez_output_gap - 0.25 * reer_gap)
-                imports = 2.2 * max(0.35, 1.0 + 0.8 * exo.ez_output_gap + 0.20 * reer_gap)
+                exports = 3.4 * s.base.money * max(0.35, 1.0 + 1.2 * exo.ez_output_gap - 0.25 * reer_gap)
+                imports = 2.2 * s.base.money * max(0.35, 1.0 + 0.8 * exo.ez_output_gap + 0.20 * reer_gap)
             elif j == SectorId.TECH_PHARMA_SERVICES:
-                exports = 4.8 * max(0.35, 1.0 + 1.3 * exo.ez_output_gap - 0.20 * reer_gap)
-                imports = 3.6 * max(0.35, 1.0 + 0.7 * exo.ez_output_gap + 0.15 * reer_gap)
+                exports = 4.8 * s.base.money * max(0.35, 1.0 + 1.3 * exo.ez_output_gap - 0.20 * reer_gap)
+                imports = 3.6 * s.base.money * max(0.35, 1.0 + 0.7 * exo.ez_output_gap + 0.15 * reer_gap)
             else:
                 exports = 0.0
                 imports = 0.0
@@ -1711,11 +1734,11 @@ class HardLayerEngine:
 
     def _youth_unemployment_ratio(self) -> float:
         """Youth joblessness relative to the national rate. Hiring support, training and entry wages move it."""
-        f = self.state.fiscal
-        support = math.log(max(0.05, f.youth_hiring_reference_bn) / 0.3)
-        training = math.log(max(0.2, f.spend_higher_ed_fp_bn) / 1.8)
-        entry_wage = f.minimum_wage_smi_k / max(0.5, self.state.gdp_price_deflator) / 1.134 - 1.0
-        return float(np.clip(2.15 - 0.22 * support - 0.20 * training + 0.45 * entry_wage, 1.5, 2.8))
+        f, b = self.state.fiscal, self.state.base
+        support = math.log(max(0.05, f.youth_hiring_reference_bn) / b.youth_hiring_bn)
+        training = math.log(max(0.2, f.spend_higher_ed_fp_bn) / b.higher_ed_bn)
+        entry_wage = f.minimum_wage_smi_k / max(0.5, self.state.gdp_price_deflator) / b.minimum_wage_k - 1.0
+        return float(np.clip(b.youth_unemployment_ratio - 0.22 * support - 0.20 * training + 0.45 * entry_wage, 1.5, 2.8))
 
     def _update_nominal_income_and_corporate_finance(self, is_init: bool = False) -> None:
         r"""Current-price factor income partition and corporate/banking finance.
@@ -1801,7 +1824,7 @@ class HardLayerEngine:
                 corp_repayments += mu_corp_amort * d_corp_prev
                 sec.cash_flow_margin = float(
                     (sec.operating_surplus_nom - interest_corp)
-                    / max(0.5, sec.nominal_output)
+                    / max(0.5 * s.base.money, sec.nominal_output)
                 )
                 shortfall = max(
                     0.0, sec.survival_margin_threshold - sec.cash_flow_margin
@@ -1821,7 +1844,7 @@ class HardLayerEngine:
                 if not is_init:
                     sec.corporate_debt_bn = float(
                         max(
-                            5.0,
+                            5.0 * s.base.money,
                             (1.0 - mu_corp_amort - sec.bankruptcy_rate_monthly)
                             * d_corp_prev
                             + external_capex_fin,
@@ -1913,8 +1936,8 @@ class HardLayerEngine:
         s.housing_completions_monthly = float(completions_t)
 
         # Available Housing Stock HS_t
-        constr_impulse = 0.0025 * ((sec5.actual_output - 15.0) / 15.0)
-        mig_absorption = 0.0018 * (s.net_migration_monthly_thousands / 18.0)
+        constr_impulse = 0.0025 * ((sec5.actual_output - 15.0 * s.base.money) / (15.0 * s.base.money))
+        mig_absorption = 0.0018 * (s.net_migration_monthly_thousands / (18.0 * s.base.people))
         supply_policy = clamped_offsets[TargetVariable.SECTOR_5_HOUSING_SUPPLY] / 12.0
         s.housing_stock_index = float(
             np.clip(
@@ -1983,9 +2006,9 @@ class HardLayerEngine:
         self._sync_sectoral_vat_rates(is_init=False)
 
         # 1. Institutional Credibility (Credibility_t \in [0, 1])
-        deficit_deviation = max(0.0, s.annualized_deficit_to_gdp - 0.030)
+        deficit_deviation = max(0.0, s.annualized_deficit_to_gdp - s.base.deficit_tolerance)
         cred_target = (
-            0.78
+            s.base.credibility
             - 1.8 * deficit_deviation
             + clamped_offsets[TargetVariable.INSTITUTIONAL_CREDIBILITY]
         )
@@ -2006,7 +2029,7 @@ class HardLayerEngine:
 
         target_exp_def = (
             0.70 * s.annualized_deficit_to_gdp
-            + 0.30 * 0.020
+            + 0.30 * s.base.expected_deficit_anchor
             + clamped_offsets[TargetVariable.EXPECTED_DEFICIT_NUDGE]
         )
         exp.expected_deficit_gdp_12m = float(
@@ -2085,13 +2108,13 @@ class HardLayerEngine:
 
         # 1. Endogenous Fertility f_t(R_t^{rent} / YD_{2,t}, YouthTempContractRate)
         s.youth_housing_cost_to_income = float(
-            0.35 * (s.market_rent_index / 100.0) / max(0.4, c2.disposable_income / 11.5)
+            0.35 * (s.market_rent_index / 100.0) / max(0.4, c2.disposable_income / (11.5 * s.base.youth_income))
         )
         rent_ratio_pressure = (s.youth_housing_cost_to_income - 0.35) / 0.35
         target_fertility = (
-            1.18
+            s.base.fertility
             - 0.22 * rent_ratio_pressure
-            - 0.25 * (s.youth_temp_contract_rate - 0.24)
+            - 0.25 * (s.youth_temp_contract_rate - s.base.youth_temp_share)
         )
         s.fertility_rate = float(np.clip(0.90 * s.fertility_rate + 0.10 * target_fertility, 0.85, 1.75))
 
@@ -2103,9 +2126,13 @@ class HardLayerEngine:
             0.0,
             (exo.ez_high_skill_net_wage_benchmark_k - w_h_net) / exo.ez_high_skill_net_wage_benchmark_k,
         )
-        youth_unemp_push = max(0.0, s.youth_unemployment_rate - 0.25) * 12.0
+        youth_unemp_push = max(0.0, s.youth_unemployment_rate - 0.25) * 12.0 * s.base.people
         s.brain_drain_monthly_thousands = float(
-            np.clip(2.5 + 12.0 * wage_gap_ez + youth_unemp_push, 0.5, 15.0)
+            np.clip(
+                s.base.brain_drain_thousands + 12.0 * s.base.people * wage_gap_ez + youth_unemp_push,
+                0.5 * s.base.people,
+                15.0 * s.base.people,
+            )
         )
 
         # 3. Labor Immigration M_t^{in}: driven by labor shortages in Agriculture (2), Construction (5), Hospitality (6)
@@ -2115,7 +2142,11 @@ class HardLayerEngine:
             + s.sectors[SectorId.TOURISM_HOSPITALITY].output_gap
         ) / 3.0
         s.labor_immigration_monthly_thousands = float(
-            np.clip(20.5 + 45.0 * low_skill_shortage, 2.0, 50.0)
+            np.clip(
+                s.base.immigration_thousands + 45.0 * s.base.people * low_skill_shortage,
+                2.0 * s.base.people,
+                50.0 * s.base.people,
+            )
         )
         s.net_migration_monthly_thousands = float(
             s.labor_immigration_monthly_thousands - s.brain_drain_monthly_thousands
@@ -2131,7 +2162,7 @@ class HardLayerEngine:
         n5_prev = c5.population_millions
         n6_prev = c6.population_millions
 
-        ret_age = float(np.clip(f.retirement_age, 62.0, 68.0))
+        ret_age = float(np.clip(f.retirement_age, s.base.retirement_floor, 68.0))
         d_work = max(120.0, 12.0 * (ret_age - 35.0))
 
         # Births (Millions/m, Exact Eq. in Sec 3.7.2.B)
@@ -2242,8 +2273,8 @@ class HardLayerEngine:
                     )
                     - s.baseline_long_term_unemp_share
                 ),
-                0.06,
-                0.24,
+                s.base.nairu_floor,
+                s.base.nairu_ceiling,
             )
         )
         s.youth_unemployment_rate = float(
@@ -2306,7 +2337,7 @@ class HardLayerEngine:
             f.paga_extra_multiplier_omega = 1.000
         else:
             # Double disbursements in June (m=6) and November (m=11); exact annual average = 1.000
-            f.paga_extra_multiplier_omega = (24.0 / 14.0) if m_cal in (6, 11) else (12.0 / 14.0)
+            f.paga_extra_multiplier_omega = _extra_pay_factor(m_cal, s.base.extra_pay_months)
 
         if not is_init:
             # Update historical scarring index \bar{\theta}_{scar,t}
@@ -2324,7 +2355,7 @@ class HardLayerEngine:
             )
             f.new_retiree_pension_k = float(p_new)
 
-            ret_age = float(np.clip(f.retirement_age, 62.0, 68.0))
+            ret_age = float(np.clip(f.retirement_age, s.base.retirement_floor, 68.0))
             d_work = max(120.0, 12.0 * (ret_age - 35.0))
             flow_345_to_6 = (
                 s.cohorts[CohortId.PRIME_WORKING].population_millions
@@ -2342,7 +2373,7 @@ class HardLayerEngine:
                 / max(1.0, n6_surviving + flow_345_to_6)
             )
 
-        retirement_age_factor = max(0.75, 1.0 - 0.045 * (f.retirement_age - 65.0))
+        retirement_age_factor = max(0.75, 1.0 - 0.045 * (f.retirement_age - s.base.retirement_age))
         structural_pensions_bn = (
             c6.population_millions * f.monthly_pension_per_retiree_k * retirement_age_factor
         )
@@ -2477,7 +2508,7 @@ class HardLayerEngine:
             net_cap_term = coh.gross_capital_rent_income * (1.0 - f.corporate_tax_rate - tau_wealth_c)
 
             coh.disposable_income = float(
-                max(0.5, net_wage_term + net_cap_term + coh.public_transfers - coh.debt_service)
+                max(0.5 * s.base.money, net_wage_term + net_cap_term + coh.public_transfers - coh.debt_service)
             )
             coh.debt_service_to_income_ratio = float(
                 coh.debt_service / max(1e-6, coh.disposable_income + coh.debt_service)
@@ -2578,7 +2609,7 @@ class HardLayerEngine:
             )
             rho_writeoff = 0.0185  # Monthly NPL write-off rate calibrated so steady-state NPL_Ratio_0 = 3.40%
             s.bank_npl_stock_bn = float(
-                max(5.0, (1.0 - rho_writeoff) * s.bank_npl_stock_bn + corp_defaults_bn + new_hh_defaults_bn)
+                max(5.0 * s.base.money, (1.0 - rho_writeoff) * s.bank_npl_stock_bn + corp_defaults_bn + new_hh_defaults_bn)
             )
             total_private_credit = max(100.0, s.total_corporate_debt_bn + s.total_household_debt_bn)
             s.bank_npl_ratio = float(np.clip(s.bank_npl_stock_bn / total_private_credit, 0.005, 0.25))
@@ -2587,7 +2618,7 @@ class HardLayerEngine:
             # \Delta CAR_t = 0.035*(CAR_0 - CAR_t) - 0.018*(NPL_Ratio_t - NPL_Ratio_0) - 0.0016*((Spread_t - Spread_0)/Spread_{max}) - 0.10*\tau_{bank_windfall,t}/12
             # Note: At steady-state baseline (NPL_Ratio_t = NPL_Ratio_0, Spread_t = 65 bps, \tau_{bank_windfall} = 0),
             # net retained earnings replenish capital toward CAR_0 = 12.50% while dividend payout balances the 0.0012 gross margin.
-            spread_diff_ratio = (f.sovereign_spread_bps - 65.0) / max(1.0, f.spread_max_bps)
+            spread_diff_ratio = (f.sovereign_spread_bps - s.base.spread_bps) / max(1.0, f.spread_max_bps)
             # Banks rebuild capital from profits, about a third of any gap in a
             # year. In the long run 100 bps of extra spread costs roughly half a
             # point of capital, and so does one more point of bad loans.
@@ -2627,7 +2658,7 @@ class HardLayerEngine:
             omega_paga = 1.000
             omega_tax = 1.000
         else:
-            omega_paga = (24.0 / 14.0) if m_cal in (6, 11) else (12.0 / 14.0)
+            omega_paga = _extra_pay_factor(m_cal, s.base.extra_pay_months)
             omega_tax = TAX_SEASONALITY_OMEGA.get(m_cal, 1.000)
         f.paga_extra_multiplier_omega = float(omega_paga)
         f.tax_seasonality_omega = float(omega_tax)
@@ -2695,7 +2726,7 @@ class HardLayerEngine:
         )
 
         # Banking Windfall Tax revenue
-        f.bank_windfall_tax_revenue_bn = float(max(0.0, f.bank_windfall_tax_rate * 9.0))
+        f.bank_windfall_tax_revenue_bn = float(max(0.0, f.bank_windfall_tax_rate * 9.0 * s.base.money))
 
         # Disaggregated VAT + Special Excise Taxes (Impuestos Especiales on Hydrocarbons, Electricity & Tobacco)
         vat_erosion = 1.0 - 0.65 * s.shadow_economy_share_gdp
@@ -2825,9 +2856,9 @@ class HardLayerEngine:
             f.treasury_cash_pre_auction_bn = float(tca_pre)
 
             if tca_pre < f.treasury_cash_min_buffer_bn:
-                target_tca = f.treasury_cash_min_buffer_bn + 2.0
+                target_tca = f.treasury_cash_min_buffer_bn + 2.0 * s.base.money
             else:
-                target_tca = float(np.clip(tca_pre, f.treasury_cash_min_buffer_bn, 42.0))
+                target_tca = float(np.clip(tca_pre, f.treasury_cash_min_buffer_bn, 42.0 * s.base.money))
 
             net_borrowing = cash_deficit + (target_tca - tca_prev)
             emergency_short = 0.0
@@ -2838,7 +2869,7 @@ class HardLayerEngine:
 
             short_delta = float(emergency_short)
             long_delta = float(net_borrowing - short_delta)
-            b_short_new = max(35.0, b_short_prev + short_delta)
+            b_short_new = max(35.0 * s.base.money, b_short_prev + short_delta)
             b_long_new = max(50.0, b_long_prev + long_delta)
             # Preserve the identity if a floor is ever binding.
             identity_gap = (b_short_new + b_long_new) - (b_total_prev + net_borrowing)
@@ -2911,8 +2942,8 @@ class HardLayerEngine:
         target_bci = (
             54.0
             + 180.0 * (s.real_gdp_growth_annual - 0.015)
-            - 0.05 * (f.sovereign_spread_bps - 65.0)
-            - 60.0 * (f.corporate_tax_rate - 0.23)
+            - 0.05 * (f.sovereign_spread_bps - s.base.spread_bps)
+            - 60.0 * (f.corporate_tax_rate - s.base.corporate_tax)
             + clamped_offsets[TargetVariable.PRIVATE_CAPEX_CONFIDENCE]
         )
         s.expectations.business_confidence_index = float(
@@ -2935,9 +2966,9 @@ class HardLayerEngine:
             real_yd_delta = 0.45 * (index - 100.0) + 1.10 * (index - coh.living_standard_reference)
             cpi_penalty = (coh.cohort_cpi_annual - 0.020) * 220.0
             unemp_penalty = (
-                (s.youth_unemployment_rate - 0.265) * 140.0
+                (s.youth_unemployment_rate - s.base.youth_unemployment) * 140.0
                 if cid == CohortId.YOUTH_PRECARIAT
-                else (s.unemployment_rate - 0.115) * 110.0
+                else (s.unemployment_rate - s.base.unemployment) * 110.0
             )
             rent_penalty = coh.rent_basket_weight * 90.0 * (s.rent_inflation_annual - 0.025)
             target_app = 47.5 + real_yd_delta - cpi_penalty - unemp_penalty - rent_penalty
@@ -2970,7 +3001,7 @@ class HardLayerEngine:
             1.0
             + 0.60 * (s.bank_car_ratio - s.baseline_bank_car_ratio) / 0.025
             - 2.00 * (s.bank_npl_ratio - s.baseline_npl_ratio)
-            - 0.025 * (f.sovereign_spread_bps - 65.0) / 100.0
+            - 0.025 * (f.sovereign_spread_bps - s.base.spread_bps) / 100.0
             + 0.35 * (s.expectations.business_confidence_index - 54.0) / 100.0
         )
         s.banking.credit_supply_index = float(
@@ -3012,13 +3043,13 @@ class HardLayerEngine:
         corp_new_credit = float(
             s.accounting_diagnostics.get("corporate_external_financing_bn", 0.0)
             if not is_init
-            else 2.2
+            else 2.2 * s.base.money
         )
         hh_repayments = float(sum(c.mortgage_amort_monthly_bn for c in s.cohorts.values()))
         corp_repayments = float(
             s.accounting_diagnostics.get("corporate_credit_repayments_bn", 0.0)
             if not is_init
-            else 7.12
+            else 7.12 * s.base.money
         )
         corp_defaults = float(
             sum(
@@ -3078,7 +3109,7 @@ class HardLayerEngine:
                 0.0,
                 0.20
                 * f.sovereign_debt_bn
-                * (f.gov_interest_rate_annual - 0.0315),
+                * (f.gov_interest_rate_annual - (0.025 + s.base.spread_bps / 10000.0)),
             )
             / 12.0
         )
@@ -3101,9 +3132,9 @@ class HardLayerEngine:
             np.clip(
                 0.80
                 + 0.45 * (s.expectations.business_confidence_index - 50.0) / 50.0
-                + 0.35 * s.monthly_gdp_bn / 120.0
+                + 0.35 * s.monthly_gdp_bn / s.base.monthly_gdp
                 - 0.55 * (s.mortgage_rate_annual - s.baseline_mortgage_rate)
-                - 0.45 * (f.sovereign_spread_bps - 65.0) / 500.0,
+                - 0.45 * (f.sovereign_spread_bps - s.base.spread_bps) / 500.0,
                 0.45,
                 1.45,
             )
@@ -3214,13 +3245,13 @@ class HardLayerEngine:
                 low, high = 0.3, 2.5
                 for _ in range(24):
                     self._income_sigma_scale = 0.5 * (low + high)
-                    if self._poverty_at_scale(means, pop_shares, sigmas) < 0.180:
+                    if self._poverty_at_scale(means, pop_shares, sigmas) < s.base.poverty_rate:
                         low = self._income_sigma_scale
                     else:
                         high = self._income_sigma_scale
                 self._update_income_distribution(is_init=True)
                 return
-            self._income_gini_scale = 0.340 / max(0.05, gini_integral)
+            self._income_gini_scale = s.base.income_gini / max(0.05, gini_integral)
         gini_integral *= self._income_gini_scale
 
         c2 = s.cohorts[CohortId.YOUTH_PRECARIAT]

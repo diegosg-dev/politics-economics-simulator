@@ -14,6 +14,8 @@ from src.hard_layer.clamped_bridge import (
     TargetVariable,
 )
 
+from src.i18n import ByCountry, is_french
+
 from .state import BillState, ParliamentaryBloc, PoliticalState, StakeholderState
 
 
@@ -37,7 +39,12 @@ class BillDefinition:
     sponsors: Tuple[str, ...] = ()
 
 
-BILL_CATALOG: Dict[str, BillDefinition] = {
+def _french_bills() -> Dict[str, BillDefinition]:
+    from src.french.politics import BILLS
+    return BILLS
+
+
+SPANISH_BILLS: Dict[str, BillDefinition] = {
     "social_pact": BillDefinition(
         "social_pact",
         "Social Dialogue & Wage Moderation Pact",
@@ -200,7 +207,17 @@ BILL_CATALOG: Dict[str, BillDefinition] = {
 }
 
 
+BILL_CATALOG = ByCountry(SPANISH_BILLS, _french_bills)
+
+
 def create_initial_political_state() -> PoliticalState:
+    if is_french():
+        from src.french.politics import create_french_political_state
+        return create_french_political_state()
+    return create_spanish_political_state()
+
+
+def create_spanish_political_state() -> PoliticalState:
     state = PoliticalState()
     # Fictional legislature. Cabinet membership is distinct from outside support.
     parties = [

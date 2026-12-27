@@ -5,16 +5,19 @@ requests, applies player commands and serializes Hard/Soft Layer snapshots.
 """
 
 from __future__ import annotations
+from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 import math
 import threading
-from typing import Any, Dict, List, Optional
-from fastapi import FastAPI, HTTPException
+from typing import Any, Dict, List, Literal, Optional
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from src.i18n import COUNTRIES, ByCountry, set_country, tr
 from src.hard_layer import (
     CohortId,
     SectorId,
@@ -27,7 +30,7 @@ from src.hard_layer import (
     BUDGET_SPENDING_KEYS,
     BUDGET_TAX_KEYS,
 )
-from src.game import Campaign
+from src.game import Campaign, save
 from src.game.decisions import Desk
 from src.soft_layer.engine import PRIORITIES
 from src.soft_layer.state import ConversationTurn
@@ -46,7 +49,13 @@ from src.game.translator import translate
 from src.web.desk_api import build_router
 
 
-app = FastAPI(title="Mandate - Political Economy Campaign")
+@asynccontextmanager
+async def _open_app(_: FastAPI):
+    resume_saved_game()
+    yield
+
+
+app = FastAPI(title="Mandate - Political Economy Campaign", lifespan=_open_app)
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -72,20 +81,23 @@ LOCKED_COHORT_TAX_LEVERS = {
 
 
 class SandboxSession:
-    def __init__(self, seed: int = 42, enable_stochastic_shocks: bool = True) -> None:
+    def __init__(self, seed: int = 42, enable_stochastic_shocks: bool = True, country: str = "es") -> None:
         self.seed = seed
         self.enable_stochastic_shocks = enable_stochastic_shocks
-        self.campaign = Campaign(seed=seed, enable_stochastic_shocks=enable_stochastic_shocks, story=True)
+        self.campaign = Campaign(seed=seed, enable_stochastic_shocks=enable_stochastic_shocks, story=True, country=country)
+        self.fresh = True  # Nobody has chosen a country yet
         self.engine = self.campaign.hard
         self.politics = self.campaign.politics
         self.snapshots: List[Dict[str, Any]] = [self.serialize_state(self.engine.state)]
         self.political_snapshots: List[Dict[str, Any]] = [self.serialize_politics()]
 
     def reset(self, seed: int = 42, enable_stochastic_shocks: bool = True, scenario: Optional[str] = None,
-              story: bool = True) -> None:
+              story: bool = True, country: Optional[str] = None) -> None:
+        country = country or self.campaign.country
+        self.fresh = False
         self.seed = seed
         self.enable_stochastic_shocks = enable_stochastic_shocks
-        self.campaign = Campaign(seed=seed, enable_stochastic_shocks=enable_stochastic_shocks, story=story and not scenario)
+        self.campaign = Campaign(seed=seed, enable_stochastic_shocks=enable_stochastic_shocks, story=story and not scenario, country=country)
         if scenario:
             apply_scenario(self.campaign, scenario)
             # The first crisis and the starting point must match the scenario.
@@ -94,6 +106,15 @@ class SandboxSession:
         self.politics = self.campaign.politics
         self.snapshots = [self.serialize_state(self.engine.state)]
         self.political_snapshots = [self.serialize_politics()]
+
+    def saved(self) -> Dict[str, Any]:
+        return {name: getattr(self, name) for name in ("seed", "enable_stochastic_shocks", "campaign", "snapshots", "political_snapshots")}
+
+    def resume(self, game: Dict[str, Any]) -> None:
+        for name, value in game.items():
+            setattr(self, name, value)
+        set_country(self.campaign.country)
+        self.engine, self.politics, self.fresh = self.campaign.hard, self.campaign.politics, False
 
     def step(self, months: int = 1, stop_at_term: bool = False, stop_at_crisis: bool = False) -> None:
         for done in range(months):
@@ -120,6 +141,9 @@ class SandboxSession:
         if proposal and proposal.status in {"DRAFT", "SUBMITTED"}:
             vote = self.politics.preview_budget_vote(proposal, self.engine.state)
             raw["budget_vote"] = {**asdict(vote), "passes": vote.passes, **self.politics.odds(vote)}
+            if COUNTRIES[self.campaign.country].language == "fr":
+                lean = {key: vote.bloc_support[key] - bloc.support for key, bloc in self.politics.state.blocs.items()}
+                raw["budget_vote"]["censure"] = self.politics.censure_odds(lean, 0.4)
         return raw
 
     def sync_current(self) -> None:
@@ -170,8 +194,11 @@ class SandboxSession:
         return raw
 
     def get_full_payload(self) -> Dict[str, Any]:
+        here = COUNTRIES[self.campaign.country]
         current_offsets, _ = self.engine.bridge.compute_clamped_offsets(self.engine.state.month_tick)
         return {
+            "country": {"code": here.code, "name": here.name, "language": here.language, "seats": here.seats, "majority": here.majority, "president": here.president},
+            "fresh": self.fresh,
             "seed": self.seed,
             "enable_stochastic_shocks": self.enable_stochastic_shocks,
             "current": self.snapshots[-1],
@@ -180,8 +207,8 @@ class SandboxSession:
             "politics": self.political_snapshots[-1],
             "political_history": self.political_snapshots,
             "desk": self.campaign.desk.payload(),
-            "priorities": PRIORITIES,
-            "positions": POSITIONS,
+            "priorities": dict(PRIORITIES),
+            "positions": dict(POSITIONS),
             "bill_catalog": [
                 {
                     "definition_id": definition.definition_id,
@@ -232,6 +259,38 @@ class SandboxSession:
 SESSION = SandboxSession(seed=42, enable_stochastic_shocks=True)
 # FastAPI runs these handlers in several threads, and a forecast copies the game.
 SESSION_LOCK = threading.RLock()
+
+
+def resume_saved_game() -> None:
+    path = save.save_file()
+    game = save.read(path) if path else None
+    if game:
+        with SESSION_LOCK:
+            SESSION.resume(game)
+
+
+@app.middleware("http")
+async def keep_game(request: Request, call_next):
+    """Save after every request that may have changed the game."""
+    response = await call_next(request)
+    path = request.url.path
+    if request.method == "POST" and response.status_code < 400 and not path.startswith(NOT_SAVED):
+        await run_in_threadpool(_keep)
+    return response
+
+
+NOT_SAVED = ("/api/ai", "/api/data/", "/api/desk/draft", "/api/desk/envision", "/api/desk/imagine", "/api/desk/dilemma/envision")
+
+
+def _keep() -> None:
+    path = save.save_file()
+    if path is None:
+        return
+    try:
+        with SESSION_LOCK:
+            save.write(path, SESSION.saved())
+    except OSError:
+        pass  # A full or read-only disk must not stop the game.
 app.include_router(build_router(lambda: SESSION, SESSION_LOCK))
 
 
@@ -245,6 +304,7 @@ class ResetRequest(BaseModel):
     seed: int = 42
     enable_stochastic_shocks: bool = True
     scenario: Optional[str] = None
+    country: Optional[Literal["es", "fr", "fr-president"]] = None  # None keeps the country being played
     story: bool = True  # False plays the economy without crises on the desk
 
 
@@ -442,16 +502,21 @@ class LeverUpdateRequest(BaseModel):
     strike_s7: Optional[float] = None
 
 
+def _page(name: str) -> str:
+    """The page, marked with the language of the game so that it opens translated."""
+    text = (Path(__file__).parent / name).read_text(encoding="utf-8")
+    here = COUNTRIES[SESSION.campaign.country]
+    return text.replace('<html lang="en">', f'<html lang="{here.language}"{" data-role=president" if here.president else ""}>', 1)
+
+
 @app.get("/", response_class=HTMLResponse)
 def get_dashboard_ui() -> str:
-    html_path = Path(__file__).parent / "index.html"
-    return html_path.read_text(encoding="utf-8")
+    return _page("index.html")
 
 
 @app.get("/explorer", response_class=HTMLResponse)
 def get_explorer_ui() -> str:
-    html_path = Path(__file__).parent / "explorer.html"
-    return html_path.read_text(encoding="utf-8")
+    return _page("explorer.html")
 
 
 @app.get("/api/state")
@@ -462,7 +527,7 @@ def get_state() -> Dict[str, Any]:
 @app.post("/api/step")
 def step_simulation(req: StepRequest) -> Dict[str, Any]:
     if req.months < 1 or req.months > 240:
-        raise HTTPException(status_code=400, detail="Months must be between 1 and 240.")
+        raise HTTPException(status_code=400, detail=tr("Months must be between 1 and 240."))
     with SESSION_LOCK:
         SESSION.step(req.months, stop_at_term=req.stop_at_term, stop_at_crisis=req.stop_at_crisis)
         return SESSION.get_full_payload()
@@ -471,7 +536,8 @@ def step_simulation(req: StepRequest) -> Dict[str, Any]:
 @app.post("/api/reset")
 def reset_simulation(req: ResetRequest) -> Dict[str, Any]:
     with SESSION_LOCK:
-        SESSION.reset(seed=req.seed, enable_stochastic_shocks=req.enable_stochastic_shocks, scenario=req.scenario, story=req.story)
+        SESSION.reset(seed=req.seed, enable_stochastic_shocks=req.enable_stochastic_shocks, scenario=req.scenario, story=req.story,
+                      country=req.country)
         return SESSION.get_full_payload()
 
 
@@ -496,67 +562,67 @@ def budget_action(req: BudgetActionRequest) -> Dict[str, Any]:
         if st.fiscal.troika_memorandum_active:
             raise HTTPException(
                 status_code=409,
-                detail="A Troika programme replaces the ordinary PGE process.",
+                detail=tr("A Troika programme replaces the ordinary PGE process."),
             )
         if budget_proposal := st.budget.proposal:
             if budget_proposal.status in {"DRAFT", "SUBMITTED"}:
                 budget.sync_proposal(st)
             else:
-                budget.create_proposal(st, note=req.note or "Player proposal")
+                budget.create_proposal(st, note=req.note or tr("Player proposal"))
         else:
-            budget.create_proposal(st, note=req.note or "Player proposal")
+            budget.create_proposal(st, note=req.note or tr("Player proposal"))
     elif action == "submit":
         budget.submit_proposal(st)
     elif action == "approve":
-        budget.vote(st, True, note=req.note or "Approved by parliament")
+        budget.vote(st, True, note=req.note or tr("Approved by parliament"))
     elif action == "reject":
-        budget.vote(st, False, note=req.note or "Rejected by parliament")
+        budget.vote(st, False, note=req.note or tr("Rejected by parliament"))
     elif action == "set_auto_approve":
         st.budget.auto_approve = bool(req.auto_approve)
         st.budget.last_outcome = (
-            "December parliamentary vote enabled"
+            tr("December parliamentary vote enabled")
             if st.budget.auto_approve
-            else "December parliamentary vote disabled; explicit vote required"
+            else tr("December parliamentary vote disabled; explicit vote required")
         )
     elif action == "set_enabled":
         st.budget.enabled = bool(req.enabled)
         st.budget.last_outcome = (
-            "Automatic budget rules enabled"
+            tr("Automatic budget rules enabled")
             if st.budget.enabled
-            else "Automatic budget rules disabled (manual PGE only)"
+            else tr("Automatic budget rules disabled (manual PGE only)")
         )
     elif action == "force_prorogation":
         st.budget.prorogued = True
         st.budget.phase = "PROROGUED"
         st.budget.years_prorogued += 1
         st.fiscal.budget_prorogued = True
-        st.budget.last_outcome = "Executive forced prorogation; previous baseline locked"
+        st.budget.last_outcome = tr("Executive forced prorogation; previous baseline locked")
     else:
-        raise HTTPException(status_code=400, detail=f"Unknown budget action: {req.action}")
+        raise HTTPException(status_code=400, detail=tr("Unknown budget action: {action}", action=req.action))
 
     SESSION.sync_current()
     return SESSION.get_full_payload()
 
 
-DATA_CATALOG = catalog_payload()
+DATA_CATALOG = ByCountry(catalog_payload(), catalog_payload)
 
 
 def _selected_series(series_ids: List[str]):
     unknown = [series_id for series_id in series_ids if series_id not in CATALOG]
     if unknown:
-        raise HTTPException(status_code=400, detail={"message": "Unknown data series.", "unknown_series": unknown[:20]})
+        raise HTTPException(status_code=400, detail={"message": tr("Unknown data series."), "unknown_series": unknown[:20]})
     return [CATALOG[series_id] for series_id in series_ids]
 
 
 def _series_rows(series_ids: List[str], selectors: Dict[str, List[Any]], transform: str):
     specs = _selected_series(series_ids)
     if transform not in {"LEVEL", "CHANGE", "PCT_CHANGE", "INDEX_100", "CUMULATIVE"}:
-        raise HTTPException(status_code=400, detail=f"Unknown transform: {transform}")
+        raise HTTPException(status_code=400, detail=tr("Unknown transform: {transform}", transform=transform))
 
     hard_snapshots = SESSION.snapshots
     political_snapshots = SESSION.political_snapshots
     if len(hard_snapshots) != len(political_snapshots):
-        raise HTTPException(status_code=500, detail="Hard and political histories are misaligned.")
+        raise HTTPException(status_code=500, detail=tr("Hard and political histories are misaligned."))
 
     default_selectors = DATA_CATALOG["selectors"]
     rows = []
@@ -583,7 +649,7 @@ def _series_rows(series_ids: List[str], selectors: Dict[str, List[Any]], transfo
             first_finite = next((value for value in values if value == value), 0.0)
             if transform == "CHANGE":
                 output_values = [values[i] - values[i - 1] if i and values[i] == values[i] and values[i - 1] == values[i - 1] else float("nan") for i in range(len(values))]
-                unit = f"{spec.unit} Δ/month"
+                unit = tr("{unit} Δ/month", unit=spec.unit)
             elif transform == "PCT_CHANGE":
                 output_values = [
                     100.0 * (values[i] / values[i - 1] - 1.0)
@@ -591,10 +657,10 @@ def _series_rows(series_ids: List[str], selectors: Dict[str, List[Any]], transfo
                     else float("nan")
                     for i in range(len(values))
                 ]
-                unit = "% change / month"
+                unit = tr("% change / month")
             elif transform == "INDEX_100":
                 output_values = [100.0 * value / first_finite if value == value and abs(first_finite) > 1e-12 else float("nan") for value in values]
-                unit = "Index (first = 100)"
+                unit = tr("Index (first = 100)")
             elif transform == "CUMULATIVE":
                 running = 0.0
                 output_values = []
@@ -602,7 +668,7 @@ def _series_rows(series_ids: List[str], selectors: Dict[str, List[Any]], transfo
                     if value == value:
                         running += value
                     output_values.append(running)
-                unit = f"{spec.unit} cumulative"
+                unit = tr("{unit} cumulative", unit=spec.unit)
             else:
                 unit = spec.unit
 
@@ -657,12 +723,12 @@ def get_data_catalog() -> Dict[str, Any]:
 @app.post("/api/data/series")
 def get_data_series(req: DataSeriesRequest) -> Dict[str, Any]:
     if not req.series_ids:
-        raise HTTPException(status_code=400, detail="Select at least one data series.")
+        raise HTTPException(status_code=400, detail=tr("Select at least one data series."))
     rows = _series_rows(req.series_ids, req.selectors, req.transform.upper())
     month_from = req.month_from if req.month_from is not None else -10**9
     month_to = req.month_to if req.month_to is not None else 10**9
     if month_from > month_to:
-        raise HTTPException(status_code=400, detail="month_from must not exceed month_to.")
+        raise HTTPException(status_code=400, detail=tr("month_from must not exceed month_to."))
     for row in rows:
         row["points"] = [point for point in row["points"] if month_from <= point["month"] <= month_to]
     return {"rows": rows, "row_count": len(rows)}
@@ -671,7 +737,7 @@ def get_data_series(req: DataSeriesRequest) -> Dict[str, Any]:
 @app.post("/api/data/export", response_class=PlainTextResponse)
 def export_data_series(req: DataSeriesRequest) -> PlainTextResponse:
     if not req.series_ids:
-        raise HTTPException(status_code=400, detail="Select at least one data series.")
+        raise HTTPException(status_code=400, detail=tr("Select at least one data series."))
     rows = _series_rows(req.series_ids, req.selectors, req.transform.upper())
     month_from = req.month_from if req.month_from is not None else -10**9
     month_to = req.month_to if req.month_to is not None else 10**9
@@ -712,29 +778,29 @@ def get_budget_indexation() -> Dict[str, Any]:
 def update_budget_indexation(req: IndexationRuleRequest) -> Dict[str, Any]:
     st = SESSION.engine.state
     if req.program not in BUDGET_SPENDING_KEYS:
-        raise HTTPException(status_code=400, detail=f"Unknown appropriation programme: {req.program}")
+        raise HTTPException(status_code=400, detail=tr("Unknown appropriation programme: {program}", program=req.program))
     if SESSION.engine.budget.is_policy_locked(st):
-        raise HTTPException(status_code=409, detail="Indexation rules are locked during prorogation or a Troika programme.")
+        raise HTTPException(status_code=409, detail=tr("Indexation rules are locked during prorogation or a Troika programme."))
     rule = st.budget.indexation_rules.get(req.program)
     if rule is None:
-        raise HTTPException(status_code=400, detail="No indexation rule exists for this programme.")
+        raise HTTPException(status_code=400, detail=tr("No indexation rule exists for this programme."))
     allowed_drivers = {"fixed_real", "population", "cohort", "gdp", "gdp_per_capita", "wage"}
     if req.real_driver is not None:
         if req.real_driver not in allowed_drivers:
-            raise HTTPException(status_code=400, detail=f"Real driver must be one of: {', '.join(sorted(allowed_drivers))}.")
+            raise HTTPException(status_code=400, detail=tr("Real driver must be one of: {value}.", value=', '.join(sorted(allowed_drivers))))
         rule.real_driver = req.real_driver
     if req.enabled is not None:
         rule.enabled = bool(req.enabled)
     if req.driver_cohort is not None:
         if req.driver_cohort not in {1, 2, 3, 4, 5, 6}:
-            raise HTTPException(status_code=400, detail="Driver cohort must be between 1 and 6.")
+            raise HTTPException(status_code=400, detail=tr("Driver cohort must be between 1 and 6."))
         rule.driver_cohort = int(req.driver_cohort)
     if req.real_elasticity is not None:
         rule.real_elasticity = float(max(0.0, min(1.5, req.real_elasticity)))
     if req.cost_inflation_premium is not None:
         rule.cost_inflation_premium = float(max(0.0, min(0.30, req.cost_inflation_premium)))
 
-    st.budget.last_outcome = f"Indexation rule updated for {req.program}"
+    st.budget.last_outcome = tr("Indexation rule updated for {program}", program=req.program)
     SESSION.engine.budget._apply_program_indexation(st)
     SESSION.sync_current()
     return SESSION.get_full_payload()
@@ -748,6 +814,45 @@ def set_priority(req: PriorityRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     SESSION.sync_current()
     return SESSION.get_full_payload()
+
+
+class ForceBudgetRequest(BaseModel):
+    active: bool
+
+
+@app.post("/api/politics/force-budget")
+def force_budget(req: ForceBudgetRequest) -> Dict[str, Any]:
+    """France only: decide before December to use article 49.3 if the budget would fail."""
+    if COUNTRIES[SESSION.campaign.country].language != "fr":
+        raise HTTPException(status_code=409, detail=tr("The Constitution of this country has no such article."))
+    SESSION.politics.state.force_budget = req.active
+    SESSION.sync_current()
+    return SESSION.get_full_payload()
+
+
+class AppointRequest(BaseModel):
+    person: str = Field(max_length=40)
+
+
+@app.post("/api/politics/prime-minister")
+def appoint_prime_minister(req: AppointRequest) -> Dict[str, Any]:
+    """The President names, or replaces, the Prime Minister."""
+    return _presidential(lambda: SESSION.politics.appoint(req.person))
+
+
+@app.post("/api/politics/dissolve")
+def dissolve_assembly() -> Dict[str, Any]:
+    return _presidential(lambda: SESSION.politics.dissolve())
+
+
+def _presidential(act) -> Dict[str, Any]:
+    with SESSION_LOCK:
+        try:
+            act()
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        SESSION.sync_current()
+        return SESSION.get_full_payload()
 
 
 @app.post("/api/politics/bill")
@@ -870,9 +975,9 @@ def chat_with_stakeholder(req: ConversationalMeetingRequest) -> Dict[str, Any]:
     state = SESSION.politics.state
     actor = state.stakeholders.get(req.stakeholder_id)
     if not actor or not req.message.strip():
-        raise HTTPException(status_code=422, detail="Choose a contact and enter a message.")
+        raise HTTPException(status_code=422, detail=tr("Choose a contact and enter a message."))
     if state.campaign_status != "ACTIVE":
-        raise HTTPException(status_code=409, detail="Your term has ended.")
+        raise HTTPException(status_code=409, detail=tr("Your term has ended."))
     month = state.month_tick
     history = []
     for turn in actor.conversation:
@@ -892,7 +997,7 @@ def chat_with_stakeholder(req: ConversationalMeetingRequest) -> Dict[str, Any]:
     )
 
     if state is not SESSION.politics.state or state.month_tick != month:
-        raise HTTPException(status_code=409, detail="The campaign changed. Please reopen the conversation.")
+        raise HTTPException(status_code=409, detail=tr("The campaign changed. Please reopen the conversation."))
     # A model plays the part; the size of what one conversation can change is ours.
     for name, limit in (("trust_delta", 8.0), ("satisfaction_delta", 10.0), ("bloc_support_delta", 8.0)):
         value = getattr(turn_output, name)
@@ -909,7 +1014,7 @@ def chat_with_stakeholder(req: ConversationalMeetingRequest) -> Dict[str, Any]:
     del actor.conversation[:-8]
     actor.last_contacted_month = month
     if not follow_up:
-        SESSION.politics._log(f"Spoke privately with {actor.name}.")
+        SESSION.politics._log(tr("Spoke privately with {name}.", name=actor.name))
 
     # Apply deltas
     actor.trust_score = float(max(-100.0, min(100.0, actor.trust_score + turn_output.trust_delta)))
@@ -941,8 +1046,8 @@ def chat_with_stakeholder(req: ConversationalMeetingRequest) -> Dict[str, Any]:
     if turn_output.leak_triggered:
         SESSION.politics._news(
             "The Conservative & Business Daily",
-            f"Leaked transcript reveals tense negotiations with {actor.name}",
-            "Confidential meeting logs reach reporters following heated closed-door exchanges.",
+            tr("Leaked transcript reveals tense negotiations with {name}", name=actor.name),
+            tr("Confidential meeting logs reach reporters following heated closed-door exchanges."),
             "WARNING",
         )
 
@@ -961,7 +1066,7 @@ def chat_with_stakeholder(req: ConversationalMeetingRequest) -> Dict[str, Any]:
 @app.post("/api/campaign/bookmark")
 def create_campaign_bookmark(req: BookmarkRequest) -> Dict[str, Any]:
     SESSION.campaign.create_bookmark(req.name)
-    return {"message": f"Bookmark '{req.name}' created.", "bookmarks": list(SESSION.campaign.bookmarks.keys())}
+    return {"message": tr("Bookmark '{name}' created.", name=req.name), "bookmarks": list(SESSION.campaign.bookmarks.keys())}
 
 
 @app.post("/api/campaign/restore")
@@ -1012,7 +1117,7 @@ def update_levers(req: LeverUpdateRequest) -> Dict[str, Any]:
             raise HTTPException(
                 status_code=409,
                 detail={
-                    "message": "Ordinary spending and tax levers are locked during prorogation/Troika.",
+                    "message": tr("Ordinary spending and tax levers are locked during prorogation/Troika."),
                     "locked_fields": blocked,
                 },
             )

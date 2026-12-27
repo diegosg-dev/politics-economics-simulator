@@ -12,6 +12,7 @@
   </script>
   <script src="/static/vendor/mathjax/tex-svg-full.js" async></script>
   <link rel="stylesheet" href="/static/office.css">
+  <script src="/static/fr.js"></script>
   <style>
     :root {
       --bg: #f6f5f0;
@@ -789,7 +790,7 @@
 
     function formatValue(row, value) {
       if (row.unit_kind === "decimal_rate" && row.transform === "LEVEL") return (100 * value).toFixed(2) + "%";
-      if (row.unit_kind === "eur") return Math.round(value).toLocaleString("en-US") + " €";
+      if (row.unit_kind === "eur") return Math.round(value).toLocaleString(document.documentElement.lang === "fr" ? "fr-FR" : "en-US") + " €";
       if (row.unit_kind === "eur_bn_m" || row.unit_kind === "eur_bn") return value.toFixed(2) + " Bn €";
       if (row.unit_kind === "millions") return value.toFixed(2) + "M";
       if (row.unit_kind === "bps") return value.toFixed(0) + " bp";

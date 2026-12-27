@@ -94,9 +94,9 @@ def validate_base_url(value: str) -> str:
     host = parts.hostname or ""
     private = host in {"localhost", "127.0.0.1", "::1", "host.docker.internal"} or host.startswith(("192.168.", "10."))
     if not host or parts.username or parts.password or parts.query or parts.fragment:
-        raise ValueError("Enter a full address, for example http://localhost:11434/v1.")
+        raise ValueError(tr("Enter a full address, for example http://localhost:11434/v1."))
     if parts.scheme != "https" and not (parts.scheme == "http" and private):
-        raise ValueError("Use https, or http only for a model on your own computer or network.")
+        raise ValueError(tr("Use https, or http only for a model on your own computer or network."))
     return parts.geturl()
 
 
@@ -107,20 +107,20 @@ def merge_settings(current: AISettings, provider: str, model: str = "", base_url
         return AISettings(source="saved")
     spec = PROVIDERS.get(provider)
     if spec is None:
-        raise ValueError("Choose one of the listed AI providers.")
+        raise ValueError(tr("Choose one of the listed AI providers."))
     url = validate_base_url(base_url) if provider == "local" and base_url.strip() else spec.default_base_url
     key = (api_key or "").strip()
     if not key and current.provider == provider and current.base_url == url:
         key = current.api_key
     if spec.needs_key and not key:
-        raise ValueError(f"Enter your {spec.label} key.")
+        raise ValueError(tr("Enter your {label} key.", label=spec.label))
     chosen = model.strip() or spec.default_model
     if not chosen:
-        raise ValueError("Enter the name of the model you have installed, for example llama3.2.")
+        raise ValueError(tr("Enter the name of the model you have installed, for example llama3.2."))
     if len(chosen) > 120 or any(ch.isspace() or ch in "?#\\" for ch in chosen):
-        raise ValueError("That model name is not valid.")
+        raise ValueError(tr("That model name is not valid."))
     if any(ord(ch) < 33 or ord(ch) > 126 for ch in key):
-        raise ValueError("That key contains characters a key cannot have. Copy it again.")
+        raise ValueError(tr("That key contains characters a key cannot have. Copy it again."))
     return AISettings(provider, chosen, url, key, "saved")
 
 

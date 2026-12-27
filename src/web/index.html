@@ -106,6 +106,12 @@
       border-color: var(--accent);
       color: var(--accent-hover);
     }
+    button.primary.sm-btn,
+    button.primary.sm-btn:hover {
+      background: #114438;
+      border-color: #114438;
+      color: #fff;
+    }
     button.danger-btn {
       border-color: #7f1d1d;
       color: #b93c36;
@@ -636,6 +642,7 @@
   <link rel="stylesheet" href="/static/office.css">
   <link rel="stylesheet" href="/static/people.css">
   <link rel="stylesheet" href="/static/desk.css">
+  <script src="/static/fr.js"></script>
   <script src="/static/desktop.js" defer></script>
 </head>
 <body data-page="desk">
@@ -888,7 +895,7 @@
           </div>
           <div class="parliament-layout">
             <div class="exec-card">
-              <div class="exec-card-header"><h3>Parliament · 350 Seats</h3><span id="vote-selected-label">Select a bill</span></div>
+              <div class="exec-card-header"><h3 id="hemicycle-title">Parliament · 350 Seats</h3><span id="vote-selected-label">Select a bill</span></div>
               <div id="vote-visualization"><div class="empty-state">Introduce an ordinary bill to see its live whip count.</div></div>
             </div>
             <div class="exec-stack">
@@ -1203,6 +1210,7 @@
         </div>
         <div style="padding:12px;">
           <div id="budget-votes"></div>
+          <div id="budget-force" class="notice" hidden></div>
           <div id="budget-alert" style="display:none; padding:8px 10px; margin-bottom:10px; border:1px solid var(--border); background:#f0f3f0; font-size:12px;"></div>
           <div class="kpi-grid" style="margin-bottom:12px;">
             <div class="kpi-card">
@@ -1362,6 +1370,7 @@
   <div class="player-notice" id="player-notice" role="status" aria-live="polite"></div>
 
   <script>
+    const LOCALE = document.documentElement.lang === "fr" ? "fr-FR" : "en-US";
     const SPENDING_LEVERS = [
       { key: "spend_healthcare_bn", src: "fiscal", label: "Healthcare Spending (G_{health})", min: 3.0, max: 16.0, step: 0.1, unit: "B" },
       { key: "spend_basic_ed_bn", src: "fiscal", label: "Basic Education (H_{basic} 96m)", min: 1.5, max: 9.0, step: 0.1, unit: "B" },
@@ -1493,7 +1502,7 @@
     const politicalViewCache = { catalog: [], bills: [], stakeholders: [], correspondence: [] };
 
     function fmtEur(val) {
-      return Math.round(val).toLocaleString("en-US") + " €";
+      return Math.round(val).toLocaleString(LOCALE) + " €";
     }
 
     function expandAllSections(openState) {
@@ -1545,6 +1554,8 @@
       const rng = document.getElementById(`rng-${key}`);
       const num = document.getElementById(`num-${key}`);
       const lbl = document.getElementById(`lbl-${key}`);
+      // A larger country needs a longer slider.
+      if (rng && Number(val) > Number(rng.max)) rng.max = num.max = Math.ceil(Number(val) * 1.6 * 10) / 10;
       if (rng) rng.value = val;
       if (num) num.value = val;
       if (lbl) lbl.textContent = formatLeverVal(parseFloat(val), unit);
@@ -1731,7 +1742,8 @@
           seats.push({color:bloc.color, status:i<yes?'aye':i<yes+abstain?'abstain':'nay', name:bloc.short_name});
         }
       }
-      const rowCounts = [22, 26, 30, 34, 38, 40, 42, 44, 36, 38];
+      const rowCounts = seats.length === 350 ? [22, 26, 30, 34, 38, 40, 42, 44, 36, 38] : seatRows(seats.length, 10, 1.9);
+      const dot = seats.length > 400 ? 3.6 : 4.3;
       let seatIndex = 0;
       let circles = "";
       rowCounts.forEach((count, row) => {
@@ -1744,7 +1756,7 @@
           const seat = seats[seatIndex++];
           const opacity = seat.status === "aye" ? 1 : (seat.status === "abstain" ? 0.4 : 0.2);
           const fill = seat.status === "abstain" ? "#74807f" : seat.color;
-          circles += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.3" fill="${fill}" opacity="${opacity}"><title>${escapeHtml(seat.name)} · ${humanizeKey(seat.status)}</title></circle>`;
+          circles += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dot}" fill="${fill}" opacity="${opacity}"><title>${escapeHtml(seat.name)} · ${humanizeKey(seat.status)}</title></circle>`;
         }
       });
       const passes = preview.ayes > preview.nays;
@@ -1756,12 +1768,12 @@
           <div class="vote-total"><strong class="warn">${Math.round(asNumber(preview.abstentions))}</strong><span>Abstentions</span></div>
           <div class="vote-outcome ${passes ? "pos" : "neg"}">${passes ? "MORE YES THAN NO" : "SHORT OF MAJORITY"}<br><span style="color:var(--text-muted);font-weight:400;">Yes must exceed no</span></div>
         </div>
-        <svg class="seat-chart" viewBox="0 0 760 226" role="img" aria-label="350-seat live vote visualization">${circles}</svg>
+        <svg class="seat-chart" viewBox="0 0 760 226" role="img" aria-label="${seats.length}-seat live vote visualization">${circles}</svg>
         <div class="seat-legend">${legend}</div>
         ${bill.result ? `<p>Final vote · Month ${bill.vote_month} · ${passes ? "Passed" : "Rejected"}</p>` :
           `<div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
           <button class="sm-btn" onclick="whipSelectedBill()" ${bill.whip_used || politics.political_capital < 8 || politics.campaign_status !== "ACTIVE" ? "disabled" : ""}>${bill.whip_used ? "Whip deployed" : "Deploy party whip · 8"}</button>
-          <span style="color:var(--text-muted);font-size:10px;">${preview.bloc_ayes.government_core === politics.blocs.government_core.seats ? "All UC deputies already back this bill." : "+12 UC support on this bill."} Costs cabinet cohesion.</span>
+          <span style="color:var(--text-muted);font-size:10px;">${preview.bloc_ayes.government_core === politics.blocs.government_core.seats ? `All ${politics.blocs.government_core.short_name} deputies already back this bill.` : `+12 ${politics.blocs.government_core.short_name} support on this bill.`} Costs cabinet cohesion.</span>
         </div>`}`;
     }
 
@@ -1848,7 +1860,7 @@
     function legacyValue(value) {
       if (value == null) return "—";
       if (typeof value === "boolean") return value ? "Yes" : "No";
-      if (typeof value === "number") return Number.isInteger(value) ? value.toLocaleString("en-US") : value.toFixed(2);
+      if (typeof value === "number") return Number.isInteger(value) ? value.toLocaleString(LOCALE) : value.toFixed(2);
       if (typeof value === "object") return JSON.stringify(value);
       return String(value);
     }
@@ -1871,9 +1883,14 @@
       if (election) {
         const blocNames = {};
         Object.values(politics.blocs || {}).forEach(bloc => { blocNames[bloc.bloc_id] = bloc.short_name || bloc.name; });
+        const second = Object.entries(election.second_round || {});
+        const presidential = latestPayload.country.president;
         const parties = [...new Set([...Object.keys(election.vote_shares || {}), ...Object.keys(election.seats || {})])];
-        electionContainer.innerHTML = `<div class="election-hero"><h3>${escapeHtml(humanizeKey(election.outcome || "Election certified"))}</h3><p>Unión Cívica · ${election.government_coalition_seats} seats. Potential partners · ${election.partner_seats} seats. Absolute majority · 176.</p></div>
-          <div style="margin-top:10px;"><div class="result-row" style="color:var(--text-muted);font-size:9px;"><span>BLOC</span><span>VOTE</span><span>SEATS</span></div>${parties.map(party => `<div class="result-row"><strong>${escapeHtml(blocNames[party] || party)}</strong><span>${Number(election.vote_shares[party]).toFixed(1)+"%"}</span><span>${asNumber((election.seats || {})[party])}</span></div>`).join("")}</div>`;
+        electionContainer.innerHTML = `<div class="election-hero"><h3>${escapeHtml(humanizeKey(election.outcome || "Election certified"))}</h3><p>${presidential ? (second.length ? "Second tour : " + second.map(([id, share]) => `${escapeHtml(blocNames[id])} ${share.toFixed(1)}%`).join(" · ") : "Vous n’avez pas passé le premier tour.") : `${escapeHtml(politics.blocs.government_core.name)} · ${election.government_coalition_seats} seats. Potential partners · ${election.partner_seats} seats. Absolute majority · ${latestPayload.country.majority}.`}</p></div>
+          <div style="margin-top:10px;"><div class="result-row" style="color:var(--text-muted);font-size:9px;"><span>BLOC</span><span>VOTE</span><span>SEATS</span></div>${parties.map(party => `<div class="result-row"><strong>${escapeHtml(blocNames[party] || party)}</strong><span>${Number(election.vote_shares[party] ?? 0).toFixed(1)+"%"}</span><span>${asNumber((election.seats || {})[party])}</span></div>`).join("")}</div>`;
+        if (presidential) electionContainer.querySelectorAll(".result-row").forEach((row, i) => { row.lastElementChild.remove(); if (i && election.vote_shares[parties[i - 1]] == null) row.remove(); });
+      } else if (politics.campaign_status === "OUSTED_BY_CENSURE") {
+        electionContainer.innerHTML = `<div class="election-hero"><h3>The government has fallen</h3><p>A motion of censure ended your term before the election. Start a new campaign to try again.</p></div>`;
       } else {
         const remaining = Math.max(0, asNumber(politics.election_month, 48) - asNumber(politics.month_tick));
         electionContainer.innerHTML = `<div class="election-hero"><h3>${remaining ? `${remaining} months to the ballot` : "Awaiting certification"}</h3><p>Election day is scheduled for month ${asNumber(politics.election_month, 48)}. Vote shares, seat allocations and the governing mandate will appear here.</p></div>`;
@@ -1896,7 +1913,7 @@
       document.getElementById("briefing-month-label").textContent = "Month " + month;
       renderOffice(data);
       // Live metrics and vote projections above supersede the start-of-month snapshot.
-      const briefing = politics.briefing.filter(line => !/^(CONGRESS|TERM|FLASH) —/.test(line));
+      const briefing = politics.briefing.filter(line => !/^(CONGRESS|TERM|FLASH|ASSEMBLÉE|MANDAT|EN BREF) —/.test(line));
       const current = data.current;
       if (month) briefing.push(`Annual growth ${(current.real_gdp_growth_annual*100).toFixed(1)}% · Inflation ${(current.headline_cpi_annual*100).toFixed(1)}% · Unemployment ${(current.unemployment_rate*100).toFixed(1)}%`);
       document.getElementById("chief-briefing-list").innerHTML = briefing.length ? briefing.map(item => `<div class="briefing-item">${escapeHtml(item)}</div>`).join("") : '<div class="empty-state">No urgent notes from the chief of staff this month.</div>';
@@ -2052,6 +2069,8 @@
 
     function renderDashboard(data) {
       latestPayload = data;
+      // The game changed country, here or in another window: open the page again in its language.
+      if (data.country.language !== document.documentElement.lang || data.country.president !== (document.documentElement.dataset.role === "president")) return location.reload();
       const cur = data.current;
       const f = cur.fiscal;
       const exo = cur.exogenous;
@@ -2083,7 +2102,7 @@
       const pcGr = cur.real_gdp_per_capita_growth_annual * 100;
       document.getElementById("kpi-gdp-pc-sub").innerHTML = `Real PC Gr: <span class="${pcGr >= 0 ? 'pos' : 'neg'}">${pcGr >= 0 ? '+' : ''}${pcGr.toFixed(2)}%</span> | Nom: ${fmtEur(cur.nominal_gdp_per_capita_eur)}`;
 
-      document.getElementById("kpi-yd-pc").textContent = `${Math.round(cur.per_capita_disposable_income_monthly_eur).toLocaleString("en-US")} €/m`;
+      document.getElementById("kpi-yd-pc").textContent = `${Math.round(cur.per_capita_disposable_income_monthly_eur).toLocaleString(LOCALE)} €/m`;
       document.getElementById("kpi-cons-pc").textContent = `Cons/Cap: ${Math.round(cur.per_capita_consumption_monthly_eur)} €/m | Youth Rent/YD: ${(cur.youth_housing_cost_to_income * 100).toFixed(1)}%`;
 
       document.getElementById("kpi-debt-pc").textContent = fmtEur(cur.per_capita_sovereign_debt_eur);
@@ -2364,6 +2383,30 @@
       }
 
       renderPoliticalWorkspace(data);
+      document.getElementById("hemicycle-title").textContent = `Parliament · ${data.country.seats} Seats`;
+      renderForceBudget(data);
+    }
+
+    // The dots of a chamber, in rows that grow towards the back.
+    function seatRows(total, rows, growth) {
+      const weights = Array.from({ length: rows }, (_, i) => 1 + ((growth - 1) * i) / (rows - 1));
+      const sum = weights.reduce((a, b) => a + b, 0);
+      const counts = weights.map(w => Math.floor((total * w) / sum));
+      for (let i = rows - 1, left = total - counts.reduce((a, b) => a + b, 0); left > 0; i = (i || rows) - 1, left--) counts[i]++;
+      return counts;
+    }
+
+    // France: the government may adopt the budget without a vote, at the risk of falling.
+    function renderForceBudget(data) {
+      const host = document.getElementById("budget-force"), censure = data.politics.budget_vote?.censure;
+      host.hidden = data.country.language !== "fr" || !censure || data.politics.campaign_status !== "ACTIVE";
+      if (host.hidden) return;
+      host.innerHTML = `<label><input type="checkbox" ${data.politics.force_budget ? "checked" : ""}> <span><b>Use article 49.3 if the budget would fail</b><small>${censureText(censure)} It costs 12 capital and 5 legitimacy.</small></span></label>`;
+      host.querySelector("input").onchange = e => campaignRequest("/api/politics/force-budget", { active: e.target.checked }, "Budget updated.");
+    }
+    function censureText(c) {
+      const risk = c.chance <= 0.02 ? "Hardly any" : c.chance >= 0.98 ? "Near certain" : `About ${Math.max(1, Math.round(c.chance * 100))}%`;
+      return `${risk} risk that the motion of censure passes: ${c.votes_low}–${c.votes_high} votes, ${c.needed} needed.`;
     }
 
     async function fetchState() {

@@ -15,13 +15,19 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 from src.dmaster.llm_client import CLIENT
+from src.i18n import ByCountry, inner, is_french, language_note, tr
 from src.dmaster.memory import EpisodicMemoryNode, MemoryRetriever
 from src.hard_layer.state import MacroState
 from src.soft_layer.state import PoliticalState, StakeholderState
 
 
 # Offline positions are keyed to the cast, independent of the current country.
-POSITIONS = {
+def _french_positions():
+    from src.french.politics import POSITIONS as french
+    return french
+
+
+SPANISH_POSITIONS = {
     "chief_staff": "Let me bring the ministers together before we announce anything. I want one timetable everyone can defend.",
     "economy_minister": "Show me which revenue will cover the second year of spending, not just the first.",
     "labour_minister": "Can you protect pension indexation and keep employers from replacing permanent jobs with temporary ones?",
@@ -59,6 +65,23 @@ POSITIONS = {
     "housing_movement": "My members need long leases they can afford. How many homes will actually return to the rental market?",
     "opposition_leader": "Our deputies can give you a way around Raíz Nacional. Let the unions see the draft before committee.",
 }
+
+POSITIONS = ByCountry(SPANISH_POSITIONS, _french_positions)
+
+
+# What the offline cast listens for when the game is played in French.
+_FRENCH_WORDS = {
+    "threaten": ("menac",), "comply": ("obéi", "obtempér"), "or else": ("sinon", "ou alors"), "pressure you": ("sous pression", "vous forcer"),
+    "promise": ("promis", "promesse", "promett"), "commitment": ("engagement",),
+    "deal": ("marché",), "agreement": ("accord",), "negotiate": ("négoci", "negoci"), "support": ("soutien", "souten", "appui", "compter sur"),
+    "vote": ("vote", "voix", "voter"), "transfer": ("dotation", "transfert"), "regional": ("région", "collectivité", "corse"),
+    "infrastructure": ("infrastructure", "travaux"), "funding": ("financement", "moyens"),
+    "wage": ("salaire", "smic"), "worker": ("travailleur", "salarié", "ouvrier"), "pact": ("pacte",),
+}
+_FRENCH_OFFER = re.compile(
+    r"\b(?:je|nous|on|le gouvernement) (?:(?:vous )?(?:promets|promettons|garantis|garantissons|garantit)|m'engage|nous engageons|"
+    r"(?:vais|allons|va) (?:protéger|maintenir|garantir|augmenter|financer|fournir)|"
+    r"(?:protég|maintiend|garanti|augmente|finance|fourni)\w*r(?:ai|ons|a)\b)|\b(?:je m'engage|nous nous engageons)\b")
 
 
 class DialogueMessage(BaseModel):
@@ -113,60 +136,68 @@ class ConversationalDialogueEngine:
         notes = "\n".join(entry.text for entry in stakeholder.memory[-6:])
 
         def deterministic_fallback() -> DialogueTurnOutput:
-            lower = player_message.lower()
+            lower = player_message.lower().replace("’", "'")
             sid = stakeholder.stakeholder_id
+            # A little above what the regions receive at the start.
+            floor = round(6.8 / 6.6 * macro.base.regional_bn, 1)
+
+            def said(*words: str) -> bool:
+                return any(w in lower for word in words for w in ((word,) if not is_french() else _FRENCH_WORDS[word]))
+
             bloc = politics.blocs.get(stakeholder.linked_bloc)
-            issue = stakeholder.red_lines[0] if stakeholder.red_lines else "institutional stability"
-            opening = POSITIONS.get(sid, f"My first concern is {issue.lower()}.")
-            if any(w in lower for w in ("threaten", "comply", "or else", "pressure you")):
+            issue = stakeholder.red_lines[0] if stakeholder.red_lines else tr("institutional stability")
+            opening = POSITIONS.get(sid, tr("My first concern is {issue}.", issue=inner(issue)))
+            if said("threaten", "comply", "or else", "pressure you"):
                 return DialogueTurnOutput(
-                    spoken_reply=f"That sounds like a threat. I’ll defend our position on {issue.lower()} in public if necessary.",
+                    spoken_reply=tr("That sounds like a threat. I’ll defend our position on {issue} in public if necessary.", issue=inner(issue)),
                     trust_delta=-6, satisfaction_delta=-10, leak_triggered=stakeholder.leak_propensity > 0.12,
                 )
             offer = re.search(
                 r"\b(?:we|i) (?:will (?:protect|maintain|guarantee|increase|fund|provide)|"
                 r"promise|pledge|guarantee)\b", lower,
             ) and "?" not in lower and " not " not in lower
-            if not offer and ("promise" in lower or "commitment" in lower):
+            if is_french():
+                offer = _FRENCH_OFFER.search(lower) and "?" not in lower and " pas " not in lower
+            if not offer and said("promise", "commitment"):
                 if promises:
                     first = promises[0]
-                    return DialogueTurnOutput(spoken_reply=f"You gave me your word. {first.text} I expect that by month {first.due_month}.")
-                return DialogueTurnOutput(spoken_reply=f"We have no outstanding agreement. {opening}")
-            if bloc and bloc.territory and any(w in lower for w in ("deal", "agreement", "negotiate", "support", "vote")):
+                    return DialogueTurnOutput(spoken_reply=tr("You gave me your word. {value} I expect that by month {due_month}.", value=first.text, due_month=first.due_month))
+                return DialogueTurnOutput(spoken_reply=tr("We have no outstanding agreement. {opening}", opening=opening))
+            if bloc and bloc.territory and said("deal", "agreement", "negotiate", "support", "vote"):
                 bill = next((b for b in politics.bills if b.status == "IN_PARLIAMENT"), None)
                 if bill and bloc.bloc_id in bill.territorial_pacts:
-                    return DialogueTurnOutput(spoken_reply=f"We already agreed on {bill.title}. I expect you to follow through by month {bill.vote_month}.")
-                return DialogueTurnOutput(spoken_reply=f"{opening} {bloc.demand}, and I’ll take it to our {bloc.seats} deputies.")
-            if not offer and ("vote" in lower or "support" in lower):
+                    return DialogueTurnOutput(spoken_reply=tr("We already agreed on {title}. I expect you to follow through by month {vote_month}.", title=bill.title, vote_month=bill.vote_month))
+                return DialogueTurnOutput(spoken_reply=tr("{opening} {demand}, and I’ll take it to our {seats} deputies.", opening=opening, demand=bloc.demand, seats=bloc.seats))
+            if not offer and said("vote", "support"):
                 if not bloc:
-                    return DialogueTurnOutput(spoken_reply=f"I don’t control any seats. {opening}")
+                    return DialogueTurnOutput(spoken_reply=tr("I don’t control any seats. {opening}", opening=opening))
                 bill = next((bill for bill in politics.bills if bill.status == "IN_PARLIAMENT"), None)
-                timing = f" Talk to us before the vote on {bill.title} in month {bill.vote_month}." if bill else ""
+                timing = tr(" Talk to us before the vote on {title} in month {vote_month}.", title=bill.title, vote_month=bill.vote_month) if bill else ""
                 return DialogueTurnOutput(
-                    spoken_reply=f"{bloc.name} holds {bloc.seats} seats. {opening}{timing}", trust_delta=1,
+                    spoken_reply=tr("{name} holds {seats} seats. {opening}{timing}", name=bloc.name, seats=bloc.seats, opening=opening, timing=timing), trust_delta=1,
                 )
-            if sid == "regional_baron" and any(w in lower for w in ("transfer", "regional", "infrastructure", "funding")):
+            if sid == "regional_baron" and said("transfer", "regional", "infrastructure", "funding"):
                 if offer:
                     if any(m.verifiable_key == "spend_regional_transfers_bn" for m in promises):
-                        return DialogueTurnOutput(spoken_reply="We already agreed on transfers. I’ll wait for the budget figures.")
+                        return DialogueTurnOutput(spoken_reply=tr("We already agreed on transfers. I’ll wait for the budget figures."))
                     return DialogueTurnOutput(
-                        spoken_reply="I’ll take that to our delegation. We’ll check the transfer budget in six months.",
+                        spoken_reply=tr("I’ll take that to our delegation. We’ll check the transfer budget in six months."),
                         trust_delta=4, satisfaction_delta=6, bloc_support_delta=8,
-                        extracted_commitment="Maintain regional transfers of at least €6.8bn per month.",
-                        commitment_key="spend_regional_transfers_bn", commitment_threshold=6.8,
+                        extracted_commitment=tr("Maintain regional transfers of at least €{floor:.1f}bn per month.", floor=floor),
+                        commitment_key="spend_regional_transfers_bn", commitment_threshold=floor,
                         commitment_due_month=macro.month_tick + 6,
                     )
-                return DialogueTurnOutput(spoken_reply="Can you guarantee €6.8bn in monthly transfers within six months? Our councils need time to plan.")
+                return DialogueTurnOutput(spoken_reply=tr("Can you guarantee €{floor:.1f}bn in monthly transfers within six months? Our councils need time to plan.", floor=floor))
             if sid == "economy_minister":
-                opening = f"The sovereign spread is {macro.fiscal.sovereign_spread_bps:.0f} basis points. {opening}"
-            if sid in {"industrial_unions", "service_unions"} and any(w in lower for w in ("wage", "worker", "pact")):
-                return DialogueTurnOutput(spoken_reply=f"Inflation is running at {macro.headline_cpi_annual:.1%}. {opening}",
+                opening = tr("The sovereign spread is {sovereign_spread_bps:.0f} basis points. {opening}", sovereign_spread_bps=macro.fiscal.sovereign_spread_bps, opening=opening)
+            if sid in {"industrial_unions", "service_unions"} and said("wage", "worker", "pact"):
+                return DialogueTurnOutput(spoken_reply=tr("Inflation is running at {headline_cpi_annual:.1%}. {opening}", headline_cpi_annual=macro.headline_cpi_annual, opening=opening),
                                           trust_delta=4, satisfaction_delta=5, bloc_support_delta=5)
             if dialogue_history and dialogue_history[-1].content == opening:
                 detail = stakeholder.red_lines[-1] if stakeholder.red_lines else issue
-                opening = f"Then tell me what changes for {detail.lower()} in your next proposal. Who will be responsible?"
+                opening = tr("Then tell me what changes for {detail} in your next proposal. Who will be responsible?", detail=inner(detail))
             elif stakeholder.trust_score < 0:
-                opening = f"After our last disagreement, I need that in writing. {opening}"
+                opening = tr("After our last disagreement, I need that in writing. {opening}", opening=opening)
             return DialogueTurnOutput(spoken_reply=opening, trust_delta=2, satisfaction_delta=2)
 
         prompt = f"""
@@ -193,6 +224,7 @@ class ConversationalDialogueEngine:
         "{player_message}"
 
         Respond in character. Be firm on your red lines, acknowledge past promises or betrayals, and state what you demand or will concede.
+        {language_note()}
         """
 
         return CLIENT.generate_structured(
@@ -220,9 +252,9 @@ class ConversationalDialogueEngine:
                 if "protect" in comm_lower and ("cut" in pub_lower or "austerity" in pub_lower or "curb" in pub_lower):
                     return HypocrisyCheckOutput(
                         has_hypocrisy=True,
-                        contradiction_summary=f"Publicly signaling austerity while privately promising: {comm}",
-                        leak_headline="Investigative leak reveals contradictory pledges on public expenditure",
-                        leak_body="Documents show private assurances to protect spending lines despite public commitments to European fiscal consolidation.",
+                        contradiction_summary=tr("Publicly signaling austerity while privately promising: {comm}", comm=comm),
+                        leak_headline=tr("Investigative leak reveals contradictory pledges on public expenditure"),
+                        leak_body=tr("Documents show private assurances to protect spending lines despite public commitments to European fiscal consolidation."),
                         credibility_penalty=0.06,
                     )
             return HypocrisyCheckOutput(has_hypocrisy=False)

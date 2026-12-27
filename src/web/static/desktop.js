@@ -1,5 +1,6 @@
 // Shows the installed version and pending updates. Only the desktop app fires
 // "pywebviewready", so this stays hidden in a normal browser.
+const translate = (text) => (window.t ? window.t(text) : text);
 window.addEventListener("pywebviewready", () => {
   const box = document.getElementById("app-version");
   const label = box.querySelector("span");
@@ -16,7 +17,7 @@ window.addEventListener("pywebviewready", () => {
   }
 
   button.onclick = () => {
-    if (confirm("Restart Mandate to update? Your current campaign will be lost. If you keep playing, the update installs when you close the app."))
+    if (confirm(translate("Restart Mandate to update? Your campaign is saved and will continue, unless the new version changes how games are stored.")))
       window.pywebview.api.restart_to_update();
   };
   refresh();

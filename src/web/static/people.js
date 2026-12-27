@@ -12,6 +12,7 @@ const cast = {
   common_whip: [3, 2, 0, 3, "glasses"],
   neighbours_whip: [0, 0, 2, 2, "glasses"],
   chief_staff: [1, 0, 0, 0],
+  president: [4, 4, 0, 4],
   economy_minister: [0, 1, 1, 1, "glasses"],
   labour_minister: [2, 2, 2, 2],
   welfare_minister: [3, 3, 1, 3],
@@ -291,7 +292,7 @@ function renderPerson() {
           ${
             signed
               ? "Consultation agreed · see History"
-              : `<small>+12 support on this bill · −2 RN support · follow up by month ${bill.vote_month}</small>
+              : `<small>+12 support on this bill · −2 ${p.blocs.national.short_name} support · follow up by month ${bill.vote_month}</small>
           <button class="primary" data-pact="${index}" ${a.trust_score < 15 || p.political_capital < 4 ? "disabled" : ""}>${a.trust_score < 15 ? "Needs 15 trust" : "Agree to consultation · 4 capital"}</button>`
           }
           <button class="sender" onclick="showDocket()">Back to Congress →</button></div>`;
@@ -438,7 +439,7 @@ async function contactAction(type, body, label) {
     );
   if (type === "pact")
     delta(
-      "RN support",
+      before.blocs.national.short_name + " support",
       before.blocs.national.support,
       after.blocs.national.support,
     );

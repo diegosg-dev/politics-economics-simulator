@@ -11,6 +11,7 @@ Scenarios:
 from __future__ import annotations
 from typing import Dict, Any
 
+from src.i18n import country, tr
 from src.hard_layer import CohortId, SectorId
 from src.game.campaign import Campaign
 
@@ -35,15 +36,15 @@ def apply_scenario(campaign: Campaign, scenario_id: str) -> None:
         pol.government_approval = 42.0
         politics._news(
             "The Financial & Market Daily",
-            "Energy shock ripples through Eurozone as ECB raises rates to 4.25%",
-            "High imported crude prices push domestic headline CPI to 5.8%.",
+            tr("Energy shock ripples through Eurozone as ECB raises rates to 4.25%"),
+            tr("High imported crude prices push domestic headline CPI to 5.8%."),
             "WARNING",
         )
 
     elif scenario_id == "sovereign_spread_crisis":
-        st.fiscal.sovereign_debt_bn = 1680.0
+        st.fiscal.sovereign_debt_bn = 1680.0 if country().code == "es" else 3700.0
         st.fiscal.sovereign_spread_bps = 440.0
-        st.fiscal.treasury_cash_account_bn = 26.5
+        st.fiscal.treasury_cash_account_bn = 26.5 * st.base.money
         st.expectations.institutional_credibility = 0.38
         st.budget.prorogued = True
         st.budget.phase = "PROROGUED"
@@ -53,25 +54,27 @@ def apply_scenario(campaign: Campaign, scenario_id: str) -> None:
         pol.government_approval = 35.0
         politics._news(
             "The Financial & Market Daily",
-            "Bonos spread surges to 440 bps as debt-to-GDP crosses 116%",
-            "Bond vigilantes demand emergency consolidation; Troika memorandum looms at 550 bps.",
+            tr("Bonos spread surges to {spread} bps as debt-to-GDP crosses {debt}%", spread=440, debt=116 if country().code == "es" else 125),
+            tr("Bond vigilantes demand emergency consolidation; Troika memorandum looms at 550 bps."),
             "WARNING",
         )
 
     elif scenario_id == "fragmented_cortes":
         # Narrow coalition
-        pol.blocs["government_core"].seats = 118
-        pol.blocs["social"].seats = 126
-        pol.blocs["common"].seats = 16
+        core, social, common = (118, 126, 16) if country().code == "es" else (158, 170, 70)
+        pol.blocs["government_core"].seats = core
+        pol.blocs["social"].seats = social
+        pol.blocs["common"].seats = common
         pol.government_cohesion = 48.0
         pol.political_capital = 50.0
         politics._news(
             "The Parliamentary Wire",
-            "Fragmented Cortes opens session with Unión Cívica holding 118 seats",
-            "Even with all 52 votes from Raíz Nacional, you need regional votes or abstentions.",
+            tr("Fragmented Cortes opens session with {name} holding {seats} seats", name=pol.blocs["government_core"].name, seats=core),
+            tr("Even with all {seats} votes from {name}, you need regional votes or abstentions.",
+               seats=pol.blocs["national"].seats, name=pol.blocs["national"].name),
             "NEUTRAL",
         )
 
     # Re-sync briefing and logs
     politics._update_briefing(st)
-    politics._log(f"Initialized campaign with scenario: {scenario_id}.")
+    politics._log(tr("Initialized campaign with scenario: {scenario_id}.", scenario_id=scenario_id))

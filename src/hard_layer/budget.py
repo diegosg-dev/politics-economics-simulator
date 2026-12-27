@@ -21,6 +21,8 @@ from typing import Dict, Iterable, Optional
 
 import numpy as np
 
+from src.i18n import tr
+
 from .state import (
     BUDGET_SPENDING_KEYS,
     BUDGET_TAX_KEYS,
@@ -43,8 +45,7 @@ TROIKA_EXIT_CONSECUTIVE_MONTHS = 3
 # Preventive EU-style fiscal stability rule. It is separate from the Troika
 # programme: a persistent excess deficit triggers a gradual, bounded revenue
 # surcharge before the sovereign spread reaches crisis territory.
-FISCAL_RULE_DEFICIT_TRIGGER = 0.035
-FISCAL_RULE_DEFICIT_RELEASE = 0.025
+# The trigger and release levels belong to the country, in ``CountryBase``.
 FISCAL_RULE_SURCHARGE_STEP_UP = 0.0015
 FISCAL_RULE_SURCHARGE_STEP_DOWN = 0.0005
 FISCAL_RULE_SURCHARGE_MAX = 0.05
@@ -301,7 +302,8 @@ class AutomaticBudgetEngine:
         proposal.status = "APPROVED" if approve else "REJECTED"
         proposal.vote_month = state.month_tick
         proposal.note = note or ("Approved" if approve else "Rejected")
-        state.budget.last_outcome = f"Year {proposal.proposed_year} budget {proposal.status.lower()}"
+        state.budget.last_outcome = (tr("Year {year} budget approved", year=proposal.proposed_year) if approve
+                                     else tr("Year {year} budget rejected", year=proposal.proposed_year))
         return proposal
 
     def on_month_start(self, state: MacroState) -> None:
@@ -403,7 +405,7 @@ class AutomaticBudgetEngine:
             budget.active_budget_year = year
             budget.prorogued = False
             budget.years_prorogued = 0
-            budget.last_outcome = f"Year {year} budget activated"
+            budget.last_outcome = tr("Year {year} budget activated", year=year)
             self._capture_approved_baseline(state, year)
         else:
             # Constitutional prorogation: the last approved real baseline and
@@ -417,7 +419,7 @@ class AutomaticBudgetEngine:
             budget.active_budget_year = max(1, budget.active_budget_year)
             budget.prorogued = True
             budget.years_prorogued += 1
-            budget.last_outcome = f"Year {year} budget prorogued; previous baseline rolled over"
+            budget.last_outcome = tr("Year {year} budget prorogued; previous baseline rolled over", year=year)
 
         state.fiscal.budget_prorogued = budget.prorogued
         budget.proposal = None
@@ -436,12 +438,12 @@ class AutomaticBudgetEngine:
         fiscal = state.fiscal
         current = float(fiscal.automatic_fiscal_surcharge_gdp)
         deficit = float(state.annualized_deficit_to_gdp)
-        if deficit > FISCAL_RULE_DEFICIT_TRIGGER:
+        if deficit > state.base.fiscal_rule_trigger:
             target = min(
                 FISCAL_RULE_SURCHARGE_MAX,
-                max(0.0, 0.9 * (deficit - 0.030)),
+                max(0.0, 0.9 * (deficit - (state.base.fiscal_rule_trigger - 0.005))),
             )
-        elif deficit < FISCAL_RULE_DEFICIT_RELEASE:
+        elif deficit < state.base.fiscal_rule_release:
             target = 0.0
         else:
             target = current
@@ -450,7 +452,7 @@ class AutomaticBudgetEngine:
         new_value = float(np.clip(current + change, 0.0, FISCAL_RULE_SURCHARGE_MAX))
         if new_value > 1e-9 and current <= 1e-9:
             state.budget.last_outcome = (
-                "Automatic fiscal stability rule activated: temporary revenue surcharge"
+                tr("Automatic fiscal stability rule activated: temporary revenue surcharge")
             )
         fiscal.automatic_fiscal_surcharge_gdp = new_value
 
@@ -466,7 +468,7 @@ class AutomaticBudgetEngine:
             budget.troika_recovery_months = 0
             budget.troika_entry_spending = self._snapshot_spending(state)
             budget.last_outcome = (
-                "Troika programme activated: discretionary real spending capped with a bounded adjustment path"
+                tr("Troika programme activated: discretionary real spending capped with a bounded adjustment path")
             )
             state.fiscal.budget_prorogued = False
             budget.prorogued = False
@@ -486,7 +488,7 @@ class AutomaticBudgetEngine:
                 state.fiscal.troika_memorandum_active = False
                 state.fiscal.consecutive_months_above_550bps = 0
                 budget.phase = "ACTIVE"
-                budget.last_outcome = "Troika programme completed; austere baseline retained"
+                budget.last_outcome = tr("Troika programme completed; austere baseline retained")
                 self.snapshot_baseline(state)
             return
 

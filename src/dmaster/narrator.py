@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field
 from src.hard_layer import MacroState
 from src.soft_layer.state import PoliticalState
 
+from src.i18n import country, language_note
+
 from .llm_client import CLIENT
 
 
@@ -45,7 +47,7 @@ class Month(BaseModel):
 
 
 def _country(macro: MacroState, politics: PoliticalState) -> str:
-    return (f"Month {macro.month_tick} of 48. Approval {politics.government_approval:.0f}%. "
+    return (f"Month {macro.month_tick} of {politics.election_month}. Approval {politics.government_approval:.0f}%. "
             f"Unemployment {100 * macro.unemployment_rate:.1f}%, inflation {100 * macro.headline_cpi_annual:.1f}%.")
 
 
@@ -62,11 +64,11 @@ def imagine(draft, forecast: Dict[str, Any], macro: MacroState, politics: Politi
     result = CLIENT.generate_structured(
         prompt=prompt, response_model=_MaybeVision, fallback_fn=lambda: _MaybeVision(vision=None), timeout=35.0,
         system_instruction=(
-            "Help the Prime Minister picture Spain two years from now if this decision is taken. Write three short scenes, each a "
+            f"Help the {'President' if country().president else 'Prime Minister'} picture {country().name} two years from now if this decision is taken. Write three short scenes, each a "
             "concrete moment in one place with one or two people: a kitchen, a queue, a building site, a council meeting. Show who gains "
             "and who pays. One scene must be uncomfortable for the government. The figures are ranges: let the scenes differ, one near each end, and let people be unsure. Use only the figures given, and only where a person would "
             "notice them. If an effect is small, let it feel small. No slogans, no summary, no moral at the end. Write in the language of "
-            "the Prime Minister's own words. Answer with {\"vision\": {\"scenes\": [...]}}."),
+            "the player's own words. Answer with {\"vision\": {\"scenes\": [...]}}. " + language_note()),
     )
     return [s.model_dump() for s in result.vision.scenes] if result.vision else None
 
@@ -91,8 +93,8 @@ def narrate(report: Dict[str, Any], timeline: List[Dict[str, Any]], macro: Macro
         prompt=prompt, response_model=_MaybeMonth, fallback_fn=lambda: _MaybeMonth(month=None), timeout=35.0,
         system_instruction=(
             "Write what lands on the Prime Minister's desk at the end of this month. press: three stories from different outlets that "
-            "disagree about the same events, with specific headlines. letter: from an ordinary person in a named Spanish town whose life "
-            "one of these events touched; plain, personal, not a policy argument. chief_of_staff: Elena Navarro says, in two sentences, "
-            "the one thing to worry about next. Use only the figures given. Answer with {\"month\": {...}}."),
+            "disagree about the same events, with specific headlines. letter: from an ordinary person in a named town of the country whose life "
+            "one of these events touched; plain, personal, not a policy argument. chief_of_staff: " + politics.stakeholders["chief_staff"].name + " says, in two sentences, "
+            "the one thing to worry about next. Use only the figures given. Answer with {\"month\": {...}}. " + language_note()),
     )
     return result.month.model_dump() if result.month else None

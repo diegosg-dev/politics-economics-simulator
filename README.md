@@ -14,7 +14,28 @@ The app reads releases using this PC's GitHub CLI login (`gh auth login`) if the
 
 ## Playing
 
-You govern from **Your desk**. Write a decision in your own words, in English or Spanish. The office turns it into measures and tells you what it could not do. You can then ask for a two-year forecast and choose how to pass it. Forecasts are ranges: about one time in five, reality lands outside. Votes and court rulings can surprise you too. Each month the desk shows what happened, and how much of it your decisions caused.
+Choose a country when you start a campaign:
+
+| Country | Language | What is different |
+|---|---|---|
+| Spain | English | 133 of 350 seats, regional parties, expensive rent |
+| France, Prime Minister | French | 188 of 577 seats, a large deficit, its own parties, cast and crises, and article 49.3 |
+| France, President | French | Five years at the Élysée, governing through a Prime Minister you choose |
+
+You govern from **Your desk**. Write a decision in your own words, in English or Spanish for Spain and in French for France. The office turns it into measures and tells you what it could not do. You can then ask for a two-year forecast and choose how to pass it. Forecasts are ranges: about one time in five, reality lands outside. Votes and court rulings can surprise you too. Each month the desk shows what happened, and how much of it your decisions caused.
+
+In France you can also pass a measure or a budget without a vote, with article 49.3. The opposition then tables a motion of censure. If it gets 289 votes, your government falls and the campaign ends. The desk shows the risk first.
+
+As Prime Minister you also answer to the President, who is a character. If he does not trust you, he refuses to sign decrees. If your approval is also very low, he dissolves the Assembly and the election comes early.
+
+As President you:
+
+- name the Prime Minister. Each candidate changes which parties support you. If a motion of censure passes, the government falls and you name another; your own term goes on.
+- can dissolve the Assembly, at most once a year. If the left wins, you share power with its leader (cohabitation), who also passes measures of his own.
+- can put a measure to a referendum. Voters judge you as much as the question.
+- face a two-round presidential election in month 60.
+
+The campaign is saved after every action in `%LOCALAPPDATA%\MandateData\game.save`, and continues when you open the app again. If an update changes what a campaign contains, the old one cannot continue and a new one starts.
 
 ### Connecting an AI model
 
@@ -42,10 +63,15 @@ How a decision travels through the code:
 | Looking ahead | `src/game/foresight.py` |
 | Routes, votes, measured effects | `src/game/decisions.py` |
 | Crises and pledges | `src/game/dilemmas.py` |
+| Countries and languages | `src/i18n.py`, `src/french/`, `src/hard_layer/france.py`, `src/web/static/fr.js` |
+| The President, in both roles | `src/soft_layer/presidency.py` |
+| Saving and resuming | `src/game/save.py` |
 | AI connection and prose | `src/dmaster/` |
 | The page | `src/web/desk_api.py`, `src/web/static/desk.js` |
 
-Set `DMASTER_FORCE_OFFLINE=1` to keep the AI off, and `MANDATE_DATA_DIR` to keep test settings away from your own.
+Texts are written in English in the code. In Python, wrap them in `tr()` and add the French to `src/french/texts.py`. For the page, add the French to `fr.js`. The tests report missing Python texts.
+
+Set `DMASTER_FORCE_OFFLINE=1` to keep the AI off, `MANDATE_AUTOSAVE=off` to stop saving, and `MANDATE_DATA_DIR` to keep test settings away from your own.
 
 Design documents are in [docs](docs/README.md).
 

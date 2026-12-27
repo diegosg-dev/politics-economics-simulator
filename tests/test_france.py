@@ -292,6 +292,7 @@ class TestSavedGames(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.addCleanup(set_country, "es")
         self.addCleanup(setattr, web, "SESSION", web.SESSION)
+        web.SESSION = web.SandboxSession()
         env = patch.dict(os.environ, {"MANDATE_DATA_DIR": folder.name, "MANDATE_AUTOSAVE": "on"})
         env.start()
         self.addCleanup(env.stop)

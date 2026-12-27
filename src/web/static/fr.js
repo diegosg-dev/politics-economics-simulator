@@ -79,6 +79,8 @@
     "A connected model reads what you write with judgement, plays the people you talk to, and writes the press each month. The economy never depends on it.":
       "Un modèle connecté lit ce que vous écrivez avec discernement, joue les personnes à qui vous parlez et écrit la presse chaque mois. L’économie n’en dépend jamais.",
     "Provider": "Fournisseur", "None, use the built-in writers": "Aucun, garder l’écriture intégrée", "Key": "Clé", "Get a key": "Obtenir une clé", ". It is saved only on this computer. Your provider may charge for use.": ". Elle n’est enregistrée que sur cet ordinateur. Votre fournisseur peut facturer l’usage.",
+    "OpenAI-compatible service": "Service compatible OpenAI", "Local model (Ollama or compatible)": "Modèle local (Ollama ou compatible)", "The service’s base address. It usually ends in /v1.": "L’adresse de base du service. Elle finit en général par /v1.",
+    "Leave empty if the service needs no key. It is saved only on this computer. Your provider may charge for use.": "Laissez vide si le service n’exige pas de clé. Elle n’est enregistrée que sur cet ordinateur. Votre fournisseur peut facturer l’usage.",
     "Address": "Adresse", "Model": "Modèle", "What you write and the state of the game are sent to this model.": "Ce que vous écrivez et l’état de la partie sont envoyés à ce modèle.", "Test and save": "Tester et enregistrer", "Save": "Enregistrer",
     "Saved. Leave empty to keep it.": "Enregistrée. Laissez vide pour la garder.", "For example llama3.2": "Par exemple llama3.2", "Asking the model…": "Question au modèle…", "Using the built-in writers.": "Le jeu utilise l’écriture intégrée.",
     // Synthèse

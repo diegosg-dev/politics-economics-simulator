@@ -15,6 +15,8 @@ import tempfile
 from typing import Dict, Optional
 from urllib.parse import urlsplit
 
+from src.i18n import tr
+
 
 @dataclass(frozen=True)
 class Provider:
@@ -25,6 +27,7 @@ class Provider:
     needs_key: bool
     key_url: str
     env_names: tuple[str, ...] = ()
+    custom_url: bool = False  # The player types the address.
 
 
 PROVIDERS: Dict[str, Provider] = {
@@ -39,8 +42,9 @@ PROVIDERS: Dict[str, Provider] = {
         Provider("anthropic", "Anthropic Claude", "claude-haiku-5-5",
                  "https://api.anthropic.com/v1", True,
                  "https://platform.claude.com/settings/keys", ("ANTHROPIC_API_KEY",)),
+        Provider("compatible", "OpenAI-compatible service", "", "", False, "", custom_url=True),
         Provider("local", "Local model (Ollama or compatible)", "",
-                 "http://localhost:11434/v1", False, "https://ollama.com/download"),
+                 "http://localhost:11434/v1", False, "https://ollama.com/download", custom_url=True),
     )
 }
 
@@ -108,13 +112,18 @@ def merge_settings(current: AISettings, provider: str, model: str = "", base_url
     spec = PROVIDERS.get(provider)
     if spec is None:
         raise ValueError(tr("Choose one of the listed AI providers."))
-    url = validate_base_url(base_url) if provider == "local" and base_url.strip() else spec.default_base_url
+    url = spec.default_base_url
+    if spec.custom_url and (base_url.strip() or not url):
+        # Provider pages often show the full endpoint; the client adds this part itself.
+        url = validate_base_url(base_url.strip().rstrip("/").removesuffix("/chat/completions"))
     key = (api_key or "").strip()
     if not key and current.provider == provider and current.base_url == url:
         key = current.api_key
     if spec.needs_key and not key:
         raise ValueError(tr("Enter your {label} key.", label=spec.label))
     chosen = model.strip() or spec.default_model
+    if not chosen and provider == "compatible":
+        raise ValueError(tr("Enter the model name, exactly as your provider writes it."))
     if not chosen:
         raise ValueError(tr("Enter the name of the model you have installed, for example llama3.2."))
     if len(chosen) > 120 or any(ch.isspace() or ch in "?#\\" for ch in chosen):

@@ -209,7 +209,8 @@ def build_router(session: Callable[[], Any], lock) -> APIRouter:
             "status": CLIENT.status(),
             "providers": [
                 {"id": p.provider_id, "label": p.label, "default_model": p.default_model, "needs_key": p.needs_key,
-                 "key_url": p.key_url, "default_base_url": p.default_base_url if p.provider_id == "local" else ""}
+                 "key_url": p.key_url, "default_base_url": p.default_base_url if p.custom_url else "",
+                 "custom_url": p.custom_url}
                 for p in PROVIDERS.values()
             ],
         }

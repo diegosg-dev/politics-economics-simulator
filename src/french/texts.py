@@ -409,6 +409,7 @@ TEXTS = {
     "Choose one of the listed AI providers.": "Choisissez l’un des fournisseurs proposés.",
     "Enter your {label} key.": "Entrez votre clé {label}.",
     "Enter the name of the model you have installed, for example llama3.2.": "Entrez le nom du modèle installé, par exemple llama3.2.",
+    "Enter the model name, exactly as your provider writes it.": "Entrez le nom du modèle, exactement comme l’écrit votre fournisseur.",
     "That model name is not valid.": "Ce nom de modèle n’est pas valable.",
     "That key contains characters a key cannot have. Copy it again.": "Cette clé contient des caractères impossibles. Copiez-la de nouveau.",
     "The model did not return a usable answer.": "Le modèle n’a pas donné de réponse utilisable.",

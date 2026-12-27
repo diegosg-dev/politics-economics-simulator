@@ -39,7 +39,7 @@ The campaign is saved after every action in `%LOCALAPPDATA%\MandateData\game.sav
 
 ### Connecting an AI model
 
-Optional. Select **Connect an AI model** on the desk and choose Google Gemini, OpenAI, Anthropic or a local model such as Ollama. The model reads what you write, plays the people you talk to, and writes the monthly press. It never sets an economic figure. Without one, the built-in reader and writers do these jobs.
+Optional. Select **Connect an AI model** on the desk and choose Google Gemini, OpenAI, Anthropic, any OpenAI-compatible service (OpenRouter, Groq, Mistral, LM Studio, vLLM…) or a local model such as Ollama. For an OpenAI-compatible service, enter its base address, the model name and, if it needs one, a key. The model reads what you write, plays the people you talk to, and writes the monthly press. It never sets an economic figure. Without one, the built-in reader and writers do these jobs.
 
 The key is saved only on your computer, in `%LOCALAPPDATA%\MandateData\ai.json`, as plain text that your Windows account can read. What you write and the state of the game are sent to the provider you choose, which may charge for use.
 

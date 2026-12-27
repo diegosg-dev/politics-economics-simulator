@@ -427,22 +427,26 @@ el("ai-pill").onclick = async () => {
   dialog("AI model", `<form id="ai-form" class="ai-form"><p>A connected model reads what you write with judgement, plays the people you talk to, and writes the press each month. The economy never depends on it.</p>
     ${s.last_error ? `<p class="notice">${esc(s.last_error)}</p>` : ""}
     <label>Provider<select name="provider"><option value="off">None, use the built-in writers</option>${data.providers.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join("")}</select></label>
-    <div data-when="key"><label>Key<input name="api_key" type="password" autocomplete="off" spellcheck="false"></label><small><a target="_blank" rel="noopener noreferrer">Get a key</a>. It is saved only on this computer. Your provider may charge for use.</small></div>
-    <div data-when="local"><label>Address<input name="base_url" spellcheck="false"></label></div>
+    <div data-when="key"><label>Key<input name="api_key" type="password" autocomplete="off" spellcheck="false"></label><small data-when="get-key"><a target="_blank" rel="noopener noreferrer">Get a key</a>. It is saved only on this computer. Your provider may charge for use.</small><small data-when="own-key">Leave empty if the service needs no key. It is saved only on this computer. Your provider may charge for use.</small></div>
+    <div data-when="url"><label>Address<input name="base_url" spellcheck="false"></label><small>The service’s base address. It usually ends in /v1.</small></div>
     <div data-when="on"><label>Model<input name="model" spellcheck="false"></label><small>What you write and the state of the game are sent to this model.</small></div>
     <p class="form-error" role="alert"></p><button class="primary">Test and save</button></form>`);
   const form = el("ai-form"), f = form.elements;
   const sync = (keep) => {
     const p = data.providers.find((x) => x.id === f.provider.value);
     const mine = p && p.id === s.provider;
-    form.querySelector("[data-when=key]").hidden = !p?.needs_key;
-    form.querySelector("[data-when=local]").hidden = p?.id !== "local";
+    const compatible = p?.id === "compatible";
+    form.querySelector("[data-when=key]").hidden = !p?.needs_key && !compatible;
+    form.querySelector("[data-when=get-key]").hidden = compatible;
+    form.querySelector("[data-when=own-key]").hidden = !compatible;
+    form.querySelector("[data-when=url]").hidden = !p?.custom_url;
     form.querySelector("[data-when=on]").hidden = !p;
     if (!keep || p) f.model.value = mine ? s.model : p?.default_model || "";
     f.base_url.value = mine ? s.base_url : p?.default_base_url || "";
     f.api_key.value = "";
     f.api_key.placeholder = mine && s.has_key ? "Saved. Leave empty to keep it." : "";
     f.model.placeholder = p?.id === "local" ? "For example llama3.2" : "";
+    f.base_url.placeholder = compatible ? "https://openrouter.ai/api/v1" : "";
     if (p) form.querySelector("a").href = p.key_url;
     form.querySelector(".primary").textContent = p ? "Test and save" : "Save";
   };

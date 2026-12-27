@@ -155,6 +155,24 @@ class TestModelConnection(DeskCase):
         moved = merge_settings(CLIENT.settings, "local", "tiny", "https://elsewhere.example/v1")
         self.assertEqual(moved.api_key, "")
 
+    def test_any_openai_compatible_service(self) -> None:
+        # A pasted endpoint is accepted, and model names may contain slashes.
+        done = self.post("/ai", provider="compatible", model="vendor/model:free",
+                         base_url=self.url + "/chat/completions/", api_key="sk-secret")
+        self.assertEqual(done["status"]["mode"], "live")
+        self.assertEqual(done["status"]["base_url"], self.url)
+        path, headers, body = Model.seen[-1]
+        self.assertEqual(path, "/v1/chat/completions")
+        self.assertEqual(headers["Authorization"], "Bearer sk-secret")
+        self.assertEqual(body["model"], "vendor/model:free")
+        self.assertNotIn("reasoning_effort", body)
+        # The key is optional, never follows to another address, and the address is required.
+        moved = merge_settings(CLIENT.settings, "compatible", "m", "https://elsewhere.example/v1")
+        self.assertTrue(moved.configured)
+        self.assertEqual(moved.api_key, "")
+        self.post("/ai", 422, provider="compatible", model="m")
+        self.post("/ai", 422, provider="compatible", base_url=self.url)
+
 
 if __name__ == "__main__":
     unittest.main()
